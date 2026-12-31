@@ -189,6 +189,12 @@ internal static class ClaudeGatewayLaunch
     /// scrubbed-but-not-owned name set to <c>""</c>; <c>model</c> and <c>fallbackModel</c> are both the block's
     /// model; <c>hooks</c> is the merged containment hook when one was spliced.
     /// <para>
+    /// <b><c>fallbackModel</c> is an ARRAY (#848).</b> Claude Code discards the WHOLE settings file when one key has the
+    /// wrong type, and says nothing about it in stream-json mode: written as a string, this key silently disabled the
+    /// containment hook. Leaving it out, or passing <c>--fallback-model</c>, is not equivalent: a project settings
+    /// <c>fallbackModel</c> outranks the flag and would be sent to the gateway.
+    /// </para>
+    /// <para>
     /// <b>A REAL token is never written to disk.</b> When <c>authTokenEnv</c> supplied it, <c>ANTHROPIC_AUTH_TOKEN</c>
     /// is left out of the file (it still reaches the child through its environment, and a project settings file that
     /// sets it is a preflight halt). The file lives in the attempt's log directory, which the log viewer serves; the
@@ -221,7 +227,7 @@ internal static class ClaudeGatewayLaunch
         {
             ["env"] = env,
             ["model"] = gateway.Model,
-            ["fallbackModel"] = gateway.Model
+            ["fallbackModel"] = new JsonArray(JsonValue.Create(gateway.Model))
         };
 
         if (hooks is not null)

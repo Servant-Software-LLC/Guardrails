@@ -1269,8 +1269,8 @@ tiering as a working feature.
   OAuth / `CLAUDE_CONFIG_DIR`; set the OWNED values (base URL, token or the `guardrails-gateway-no-auth`
   placeholder, every model alias + `CLAUDE_CODE_SUBAGENT_MODEL` pinned to `model`, the context cap,
   nonessential traffic off, and an isolated per-run `CLAUDE_CONFIG_DIR` at `logs/<runId>/claude-config/`);
-  pass ONE composed `--settings` (owned env, `model` = `fallbackModel` = the block's model, the containment hook
-  merged in). Managed settings and project settings it cannot outrank are detected by the pre-DAG preflight,
+  pass ONE composed `--settings` (owned env, `model` and a one-element `fallbackModel` ARRAY = the block's model,
+  the containment hook merged in; one wrongly typed key silently voids the whole file, #848). Managed settings and project settings it cannot outrank are detected by the pre-DAG preflight,
   which HALTS. **Backend identity (D2):** the preflight resolves LiteLLM `/model/info` → normalized `api_base`
   → `llama-server /props`, halts on a `backendModel` mismatch, a `contextTokens` above per-slot `n_ctx`, or two
   models on one loaded model (#760), and otherwise records `BackendModel: "unverified"` -- never a guess.
