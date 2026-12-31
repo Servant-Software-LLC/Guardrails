@@ -245,7 +245,8 @@ public sealed class ClaudeGatewayEnvironmentTests : IDisposable
         JsonObject composed = JsonNode.Parse(File.ReadAllText(composedPath))!.AsObject();
         Assert.Equal(["env", "fallbackModel", "hooks", "model"], composed.Select(p => p.Key).Order(StringComparer.Ordinal));
         Assert.Equal(Model, composed["model"]!.GetValue<string>());
-        Assert.Equal(Model, composed["fallbackModel"]!.GetValue<string>());
+        // An ARRAY: Claude Code discards the whole file, containment hook included, when this is a string (#848).
+        Assert.Equal(Model, Assert.Single(Assert.IsType<JsonArray>(composed["fallbackModel"]))!.GetValue<string>());
 
         // env = the owned values + every known scrubbed-but-not-owned name blanked — and nothing else.
         var expectedEnv = new Dictionary<string, string>(StringComparer.Ordinal)

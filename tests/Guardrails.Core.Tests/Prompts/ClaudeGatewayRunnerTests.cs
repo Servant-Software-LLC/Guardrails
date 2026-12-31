@@ -124,7 +124,8 @@ public sealed class ClaudeGatewayRunnerTests : IDisposable
         using JsonDocument settings = JsonDocument.Parse(File.ReadAllText(composed));
         JsonElement root = settings.RootElement;
         Assert.Equal("Qwen", root.GetProperty("model").GetString());
-        Assert.Equal("Qwen", root.GetProperty("fallbackModel").GetString());
+        // An ARRAY: Claude Code discards the whole file, containment hook included, when this is a string (#848).
+        Assert.Equal("Qwen", Assert.Single(root.GetProperty("fallbackModel").EnumerateArray()).GetString());
         JsonElement env = root.GetProperty("env");
         Assert.Equal(Gateway, env.GetProperty(ClaudeGatewayEnvironment.BaseUrl).GetString());
         Assert.Equal(ClaudeGatewayEnvironment.PlaceholderToken, env.GetProperty(ClaudeGatewayEnvironment.AuthToken).GetString());

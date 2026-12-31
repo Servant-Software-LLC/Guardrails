@@ -8384,7 +8384,11 @@ child's only `--settings`:
   `CLAUDE_CODE_USE_BEDROCK`, `CLAUDE_CODE_USE_VERTEX`, `CLAUDE_CODE_USE_FOUNDRY`, `CLAUDE_CODE_OAUTH_TOKEN`,
   `CLAUDE_CODE_PROVIDER_MANAGED_BY_HOST`). This is a belt only: whether Claude Code treats `""` as unset is
   unverified, so the preflight's project-settings halt is the primary defense.
-- `model` and `fallbackModel`: both the block's `model`, so no fallback chain can leave the gateway.
+- `model` (a string) and `fallbackModel` (a one-element ARRAY): both the block's `model`, so no fallback chain can
+  leave the gateway. The types matter (#848): Claude Code discards the WHOLE file, containment hook included, when
+  one key has the wrong type, and reports nothing in stream-json mode. Omitting `fallbackModel` or passing
+  `--fallback-model` instead is not equivalent: a project settings `fallbackModel` outranks the flag and reaches
+  the gateway (measured on Claude Code 2.1.358).
 - `hooks`: the §9.4 worktree-containment hook, when the harness spliced one. The harness's own
   `--settings <path>` pairs are pulled out of `extraArgs`, and ONLY their `hooks` objects are merged (handler
   arrays concatenated per event); an `env`, `model` or `apiKeyHelper` in such a file is dropped. Exactly one
@@ -8435,7 +8439,7 @@ any gateway, so a run that must halt anyway never spends a remote gateway's key.
 | Managed settings | run | any documented managed source (below) sets an owned or scrubbed `env` variable, `apiKeyHelper`, `fallbackModel`, `model`, `availableModels`, `forceLoginMethod: "gateway"` or `forceLoginGatewayUrl`, or exists but cannot be read or parsed |
 | Project settings | run | `.claude/settings.json` or `.claude/settings.local.json` in the workspace, in the resolved integration worktree (the plan-branch tip `guardrails run` resumes from), and — in worktree mode — as committed at the workspace's `HEAD`, sets an owned or scrubbed `env` key, `apiKeyHelper`, `forceLoginMethod` or `forceLoginGatewayUrl`, or exists but cannot be read or parsed. The halt names the file and the key |
 | `authTokenEnv` | gateway block | the variable is unset or empty; the halt names it |
-| `GET {baseUrl}/v1/models` | gateway | refused, DNS, timeout (10 s), TLS, or any non-2xx other than 404/405 (401/403 and 5xx included); or a declared model not in `data[].id`. A 404/405 is a WARNING that skips only the model-listed check. A **credential refusal** (401/403, or LiteLLM's 400 whose body carries `no_db_connection` / `No connected db`, which is how a LiteLLM with a `master_key` rejects an unknown key when it has no database) halts as "the gateway refused the credential", never as a broken gateway. When the block sets no `authTokenEnv`, the placeholder token was sent, so the halt names `authTokenEnv` as the remedy (#791) |
+| `GET {baseUrl}/v1/models` | gateway | refused, DNS, timeout (10 s), TLS, or any non-2xx other than 404/405 (401/403 and 5xx included); or a declared model not in `data[].id`. The listing is followed across pages (`has_more` / `last_id`, up to 20 follow-ups, #849), and an id also matches in the form OpenRouter gives Anthropic clients (`anthropic/<model>[1m]`). A 404/405, or a listing that cannot be read to its end and does not show the model, is a WARNING that skips only the model-listed check. A **credential refusal** (401/403, or LiteLLM's 400 whose body carries `no_db_connection` / `No connected db`, which is how a LiteLLM with a `master_key` rejects an unknown key when it has no database) halts as "the gateway refused the credential", never as a broken gateway. When the block sets no `authTokenEnv`, the placeholder token was sent, so the halt names `authTokenEnv` as the remedy (#791) |
 | `POST {baseUrl}/v1/messages`, `max_tokens: 256` | (gateway, model) | anything but a 200 with a non-empty `content` array (timeout 120 s). The response body is quoted. 256 leaves room for a reasoning model's thinking (#759). A credential refusal (as above) is named as one, with the same `authTokenEnv` remedy (#791) |
 | Backend identity (D2, §9.10.3) | (gateway, model) | a declared `backendModel` does not match; `contextTokens` exceeds the per-slot `n_ctx`; two distinct models resolve to one loaded model |
 

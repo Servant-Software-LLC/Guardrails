@@ -599,7 +599,13 @@ public static class ClaudeGatewayPreflight
         }
         else
         {
-            listed = ListedIds(listing.Body);
+            (listed, bool complete) = await FollowListingAsync(http, target, listing.Body, cancellationToken).ConfigureAwait(false);
+            if (!complete && target.Models.Any(m => !Lists(listed, m.Item2)))
+            {
+                notes.Add($"WARNING: {target.Display} reported more models than GET /v1/models would return, so the " +
+                          "declared model(s) cannot be confirmed present; the /v1/messages probe still runs.");
+                listed = null;
+            }
         }
 
         // ── GET /model/info (LiteLLM), once per gateway, for the D2 resolution below ──
@@ -615,11 +621,11 @@ public static class ClaudeGatewayPreflight
         {
             string check = $"claude gateway {target.Display} (model '{model}')";
 
-            if (listed is not null && !listed.Contains(model, StringComparer.Ordinal))
+            if (listed is not null && !Lists(listed, model))
             {
                 failures.Add(Check(check,
                     $"{target.Display} does not list the model '{model}' ({where}) — it reported " +
-                    $"{(listed.Count == 0 ? "no models at all" : string.Join(", ", listed.Select(i => $"'{i}'")))}. " +
+                    $"{DescribeListing(listed)}. " +
                     "Add it to the gateway's model_list, or correct the block's model."));
                 continue;
             }
@@ -904,6 +910,96 @@ public static class ClaudeGatewayPreflight
 
         return bases.Count == 1 ? bases[0] : null;
     }
+
+    /// <summary>The most follow-up pages read from one gateway's model listing (#849).</summary>
+    private const int MaxListingPages = 20;
+
+    /// <summary>How many listed models a "does not list the model" halt names before it only counts them.</summary>
+    private const int MaxModelsNamed = 20;
+
+    /// <summary>
+    /// Every model id the gateway lists, following the Anthropic models API's <c>has_more</c> / <c>last_id</c>
+    /// pagination from <paramref name="firstPage"/> (#849: OpenRouter's first page holds 20 of several hundred).
+    /// <c>Complete</c> is false when the gateway says there is more but it could not all be read: a page failed, the
+    /// cursor was missing or repeated, or the page cap was reached. Absence from an incomplete list proves nothing.
+    /// </summary>
+    private static async Task<(IReadOnlyList<string> Ids, bool Complete)> FollowListingAsync(
+        HttpClient http, GatewayTarget target, string firstPage, CancellationToken cancellationToken)
+    {
+        var ids = new List<string>(ListedIds(firstPage));
+        var cursors = new HashSet<string>(StringComparer.Ordinal);
+        string page = firstPage;
+
+        while (HasMore(page, out string? cursor))
+        {
+            if (cursor is null || cursors.Count == MaxListingPages || !cursors.Add(cursor))
+            {
+                return (ids, false);
+            }
+
+            Probe next = await SendAsync(http, HttpMethod.Get,
+                $"{target.BaseUrl}/v1/models?limit=1000&after_id={Uri.EscapeDataString(cursor)}", target.Token, body: null,
+                ProbeTimeout, cancellationToken).ConfigureAwait(false);
+            if (next.TransportFailure is not null || next.Status is < 200 or >= 300)
+            {
+                return (ids, false);
+            }
+
+            page = next.Body;
+            ids.AddRange(ListedIds(page));
+        }
+
+        return (ids, true);
+    }
+
+    /// <summary>
+    /// Whether the listing names <paramref name="model"/>, exactly or as OpenRouter decorates it for an Anthropic client
+    /// (#849): <c>z-ai/glm-5</c> is listed as <c>anthropic/z-ai/glm-5[1m]</c>, though <c>/v1/messages</c> serves the plain
+    /// name. A loose match costs nothing: the messages probe still has to succeed with the declared name.
+    /// </summary>
+    private static bool Lists(IReadOnlyList<string> listed, string model)
+    {
+        const string vendorPrefix = "anthropic/";
+        const string windowSuffix = "[1m]";
+        return listed.Any(id =>
+        {
+            if (string.Equals(id, model, StringComparison.Ordinal))
+            {
+                return true;
+            }
+
+            string plain = id.EndsWith(windowSuffix, StringComparison.Ordinal) ? id[..^windowSuffix.Length] : id;
+            return string.Equals(plain, model, StringComparison.Ordinal)
+                || string.Equals(plain, vendorPrefix + model, StringComparison.Ordinal);
+        });
+    }
+
+    /// <summary>True when a listing page says more follow; <paramref name="cursor"/> is its <c>last_id</c>, or null.</summary>
+    private static bool HasMore(string body, out string? cursor)
+    {
+        cursor = null;
+        try
+        {
+            if (JsonNode.Parse(body) is not JsonObject root
+                || root["has_more"] is not JsonValue more || !more.TryGetValue(out bool hasMore) || !hasMore)
+            {
+                return false;
+            }
+
+            cursor = root["last_id"] is JsonValue last && last.TryGetValue(out string? id) && id.Length > 0 ? id : null;
+            return true;
+        }
+        catch (JsonException)
+        {
+            return false;
+        }
+    }
+
+    private static string DescribeListing(IReadOnlyList<string> listed) =>
+        listed.Count == 0
+            ? "no models at all"
+            : string.Join(", ", listed.Take(MaxModelsNamed).Select(id => $"'{id}'"))
+              + (listed.Count > MaxModelsNamed ? $" and {listed.Count - MaxModelsNamed} more" : string.Empty);
 
     // ───────────────────────────── HTTP plumbing ─────────────────────────────
 

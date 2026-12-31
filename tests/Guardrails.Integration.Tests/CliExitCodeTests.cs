@@ -1,6 +1,7 @@
 using System.CommandLine;
 using Guardrails.Cli;
 using Guardrails.Cli.Commands;
+using Guardrails.Core.Execution;
 
 namespace Guardrails.Integration.Tests;
 
@@ -59,6 +60,10 @@ public sealed class CliExitCodeTests
     [Fact]
     public async Task Validate_GoldenExample_ExitsZero()
     {
+        Assert.SkipUnless(
+            new InterpreterMap(new PathExecutableProbe()).Resolve("gate.ps1", []).Status == InterpreterMap.Status.Resolved,
+            "no interpreter for '.ps1' resolves on PATH, so validate correctly reports GR2005 for the golden example's scripts.");
+
         int exitCode = await InvokeAsync("validate", GoldenExamplePath);
         Assert.Equal(ExitCodes.Success, exitCode);
     }
