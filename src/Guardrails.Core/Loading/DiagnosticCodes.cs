@@ -1408,7 +1408,16 @@ public static class DiagnosticCodes
     /// </summary>
     public const string WriteScopeExtensionlessFile = "GR2090";
 
-    // CURRENT next-free code: GR2091. GR2090 (WriteScopeExtensionlessFile) is the last taken code
+    /// <summary>
+    /// GR2091 (WARNING) — a script check locates the repository from its OWN path (<c>dirname "$0"</c>,
+    /// <c>__file__</c>, <c>$PSScriptRoot</c>) instead of <c>GUARDRAILS_WORKSPACE</c> or the cwd (#858). Checks run from the
+    /// plan folder in the operator's checkout, so in worktree mode it can never see the task's work. Only a climb ABOVE
+    /// the plan folder is reported: reading a file inside the plan folder this way is legitimate. A climb split across
+    /// several statements is not detected.
+    /// </summary>
+    public const string CheckLocatesRepoFromItsOwnPath = "GR2091";
+
+    // CURRENT next-free code: GR2092. GR2091 (CheckLocatesRepoFromItsOwnPath) is the last taken code
     // above; GR2083 is RESERVED BY NAME above (#544) and GR2077 is RESERVED BY NAME below (issue #587
     // check B) — neither is free.
     // GR2072 (CheckSetPredatesSourceTree) remains the only code on this ladder that is NOT about the
