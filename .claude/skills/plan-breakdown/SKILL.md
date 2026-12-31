@@ -1559,6 +1559,10 @@ upstream task that creates it:
   (same for `Makefile*`, `LICENSE*`, `Jenkinsfile*`, `Procfile*`, `CODEOWNERS*`); keep a real directory as `src/`
   with the trailing slash. `validate` warns **GR2090** on the well-known names only, so an unfamiliar
   extensionless file (not on its list) is on you.
+  **A check finds the repository through `GUARDRAILS_WORKSPACE` or its cwd, never its own path (#858).** Check
+  scripts run from the plan folder in the operator's checkout, so `cd "$(dirname "$0")/../../../.."` (or `__file__`,
+  `$PSScriptRoot`) reads that checkout and never the task's worktree. `validate` warns **GR2091**. The script's own
+  path is only for files inside the plan folder, such as `decisions.md`.
 
   **Action prompt for both tasks.** The declared scope is injected into the action prompt as
   advisory context, but the harness ALSO enforces it mechanically — so every test-author prompt

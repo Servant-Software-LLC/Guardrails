@@ -99,6 +99,7 @@ public sealed class PlanValidator
         ValidateTaskGradesItsOwnAuthoredTest(plan, diagnostics);
         ValidateGuardrailScriptsParse(plan, diagnostics);
         ValidateWriteScopes(plan, diagnostics);
+        ValidateSelfLocatedChecks(plan, diagnostics);
         ValidateStructuralOverScope(plan, diagnostics);
         ValidateMixedWriteMechanisms(plan, diagnostics);
         ValidateHandoffScopeCoverage(plan, diagnostics);
@@ -2023,6 +2024,32 @@ public sealed class PlanValidator
     /// </summary>
     private static string StripCommentLines(string body) =>
         string.Join('\n', body.Split('\n').Where(line => !GuardrailClauseText.IsCommentLine(line)));
+
+    /// <summary>
+    /// GR2091 WARNING (#858): a script check in any of the four folders reaches the repository from its own path, so
+    /// it reads the operator's checkout and never the tree the harness is checking (<see cref="SelfLocatedWorkspace"/>).
+    /// </summary>
+    private static void ValidateSelfLocatedChecks(PlanDefinition plan, List<Diagnostic> diagnostics)
+    {
+        foreach (GuardrailDefinition check in FourFolderScriptGuardrails(plan))
+        {
+            if (TryReadAllText(check.Path) is not { } body)
+            {
+                continue;
+            }
+
+            string fromPlan = Path.GetRelativePath(plan.PlanDirectory, Path.GetDirectoryName(check.Path)!);
+            int levels = fromPlan == "." ? 0 : fromPlan.Split('/', '\\').Length;
+            if (SelfLocatedWorkspace.Escapes(StripCommentLines(body), levels))
+            {
+                diagnostics.Add(Warning(DiagnosticCodes.CheckLocatesRepoFromItsOwnPath, check.Path,
+                    $"Check '{Path.GetFileName(check.Path)}' locates the repository from its own path. Checks run from the " +
+                    "plan folder in your checkout, so in worktree mode this one reads that checkout and never sees the " +
+                    "task's work. Start from $GUARDRAILS_WORKSPACE, or use paths relative to the cwd (the harness sets " +
+                    "both to the tree being checked). The script's own path is only for files inside the plan folder (SSOT §5.1)."));
+            }
+        }
+    }
 
     /// <summary>
     /// Validate <c>writeScope</c> across all tasks — including every waved task, since
