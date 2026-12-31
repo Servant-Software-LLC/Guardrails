@@ -8383,7 +8383,11 @@ child's only `--settings`:
   `CLAUDE_CODE_USE_BEDROCK`, `CLAUDE_CODE_USE_VERTEX`, `CLAUDE_CODE_USE_FOUNDRY`, `CLAUDE_CODE_OAUTH_TOKEN`,
   `CLAUDE_CODE_PROVIDER_MANAGED_BY_HOST`). This is a belt only: whether Claude Code treats `""` as unset is
   unverified, so the preflight's project-settings halt is the primary defense.
-- `model` and `fallbackModel`: both the block's `model`, so no fallback chain can leave the gateway.
+- `model` (a string) and `fallbackModel` (a one-element ARRAY): both the block's `model`, so no fallback chain can
+  leave the gateway. The types matter (#848): Claude Code discards the WHOLE file, containment hook included, when
+  one key has the wrong type, and reports nothing in stream-json mode. Omitting `fallbackModel` or passing
+  `--fallback-model` instead is not equivalent: a project settings `fallbackModel` outranks the flag and reaches
+  the gateway (measured on Claude Code 2.1.358).
 - `hooks`: the §9.4 worktree-containment hook, when the harness spliced one. The harness's own
   `--settings <path>` pairs are pulled out of `extraArgs`, and ONLY their `hooks` objects are merged (handler
   arrays concatenated per event); an `env`, `model` or `apiKeyHelper` in such a file is dropped. Exactly one

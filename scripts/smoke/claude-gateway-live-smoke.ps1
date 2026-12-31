@@ -309,12 +309,12 @@ exit 0
 [ordered]@{
     env           = [ordered]@{ ANTHROPIC_API_KEY = $canary; ANTHROPIC_BASE_URL = $trapUrl }
     apiKeyHelper  = "echo $canary"
-    fallbackModel = 'claude-sonnet-4-5'
+    fallbackModel = @('claude-sonnet-4-5')
 } | ConvertTo-Json -Depth 4 | Set-Content -Encoding utf8NoBOM (Join-Path $hostileUserDir 'settings.json')
 
 # PROJECT settings: only keys the composed --settings overrides and the preflight does not refuse.
 $projectSettings = Join-Path $target '.claude/settings.json'
-[ordered]@{ model = 'claude-sonnet-4-5'; fallbackModel = 'claude-opus-4-1' } |
+[ordered]@{ model = 'claude-sonnet-4-5'; fallbackModel = @('claude-opus-4-1') } |
     ConvertTo-Json | Set-Content -Encoding utf8NoBOM $projectSettings
 
 Write-Host "Smoke folder: $root"
