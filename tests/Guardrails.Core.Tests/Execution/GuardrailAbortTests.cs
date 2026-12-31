@@ -96,7 +96,19 @@ public sealed class GuardrailAbortTests : IDisposable
 
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
-    public GuardrailAbortTests() => Directory.CreateDirectory(_root);
+    /// <summary>
+    /// Every row needs a real <c>pwsh</c>. Skipped rather than failed without one, and never run anyway:
+    /// <see cref="AbortedGuardrail_IsNotAPass"/> would pass on "no interpreter resolved" and prove nothing.
+    /// </summary>
+    private static readonly bool PowerShellResolves =
+        new InterpreterMap(new PathExecutableProbe()).Resolve("gate.ps1", []).Status
+            == InterpreterMap.Status.Resolved;
+
+    public GuardrailAbortTests()
+    {
+        Assert.SkipUnless(PowerShellResolves, "no interpreter for '.ps1' resolves on PATH, and these tests drive a real pwsh.");
+        Directory.CreateDirectory(_root);
+    }
 
     public void Dispose()
     {

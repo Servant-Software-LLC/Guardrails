@@ -877,7 +877,8 @@ public sealed class OverwatchSupplyAutoResolveWiringTests
             RepoPath = Path.Combine(_rootDir, "repo");
             Directory.CreateDirectory(RepoPath);
 
-            Git("init");
+            // Explicit: the tests read this branch by name, and git's default differs by machine (init.defaultBranch).
+            Git("init", "--initial-branch=master");
             string hooks = Path.Combine(RepoPath, ".git", "no-hooks");
             Directory.CreateDirectory(hooks);
             Git("config", "core.hooksPath", hooks);
