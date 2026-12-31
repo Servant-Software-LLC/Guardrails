@@ -37,7 +37,7 @@ public sealed class FakeGatewayServer : IAsyncDisposable
     /// <summary>Every request received, in arrival order.</summary>
     public ConcurrentQueue<FakeRequest> Requests { get; } = new();
 
-    /// <summary>The routes: <c>"GET /v1/models"</c> → (status, body).</summary>
+    /// <summary>The routes: <c>"GET /v1/models"</c> → (status, body). A key with a query string wins over the bare path.</summary>
     public ConcurrentDictionary<string, (int Status, string Body)> Routes { get; } = new(StringComparer.Ordinal);
 
     /// <summary>How many requests hit <paramref name="methodAndPath"/> (query string excluded).</summary>
@@ -117,7 +117,8 @@ public sealed class FakeGatewayServer : IAsyncDisposable
                 var request = new FakeRequest(requestLine[0], path, headers, body);
                 Requests.Enqueue(request);
 
-                (int status, string responseBody) = Routes.TryGetValue(request.Key, out var route)
+                (int status, string responseBody) = Routes.TryGetValue($"{requestLine[0]} {requestLine[1]}", out var route)
+                    || Routes.TryGetValue(request.Key, out route)
                     ? route
                     : (404, """{"error":"not found"}""");
                 byte[] payload = Encoding.UTF8.GetBytes(responseBody);

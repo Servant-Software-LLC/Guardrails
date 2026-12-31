@@ -272,6 +272,85 @@ public sealed class ClaudeGatewayPreflightPhaseTests : IDisposable
         Assert.Equal(1, gateway.Count("POST /v1/messages"));
     }
 
+    private const string OkMessage = """{"content":[{"type":"text","text":"ok"}]}""";
+
+    [Fact]
+    public async Task ModelOnALaterListingPage_IsFound()
+    {
+        await using FakeGatewayServer gateway = FakeGatewayServer.Start();
+        gateway.Routes["GET /v1/models"] = (200, """{"data":[{"id":"a/first"}],"has_more":true,"last_id":"a/first"}""");
+        gateway.Routes["GET /v1/models?limit=1000&after_id=a%2Ffirst"] = (200, """{"data":[{"id":"Qwen"}],"has_more":false}""");
+        gateway.Routes["POST /v1/messages"] = (200, OkMessage);
+        PlanDefinition plan = Load($$"""
+            "q": { "baseUrl": "{{gateway.BaseUrl}}", "model": "Qwen" }
+            """);
+
+        var console = new StringWriter();
+        Assert.True(await RunAsync(plan, Options(), console), console.ToString());
+        Assert.Equal(2, gateway.Count("GET /v1/models"));
+        Assert.DoesNotContain("cannot be confirmed present", console.ToString(), StringComparison.Ordinal);
+    }
+
+    /// <summary>OpenRouter's Anthropic-format listing decorates every id (captured 2026-12-31).</summary>
+    [Theory]
+    [InlineData("anthropic/z-ai/glm-5.3-flashx[1m]", true)]
+    [InlineData("anthropic/z-ai/glm-5.3-flashx", true)]
+    [InlineData("z-ai/glm-5.3-flashx[1m]", true)]
+    [InlineData("anthropic/z-ai/glm-5.3-flashx-legal[1m]", false)]
+    [InlineData("other/z-ai/glm-5.3-flashx", false)]
+    public async Task DecoratedListingId_MatchesOnlyTheSameModel(string listedId, bool passes)
+    {
+        await using FakeGatewayServer gateway = FakeGatewayServer.Start();
+        gateway.Routes["GET /v1/models"] = (200, $$"""{"data":[{"id":"{{listedId}}"}],"has_more":false}""");
+        gateway.Routes["POST /v1/messages"] = (200, OkMessage);
+        PlanDefinition plan = Load($$"""
+            "q": { "baseUrl": "{{gateway.BaseUrl}}", "model": "z-ai/glm-5.3-flashx" }
+            """);
+
+        Assert.Equal(passes, await RunAsync(plan));
+    }
+
+    [Fact]
+    public async Task ModelOnNoListingPage_StillHalts()
+    {
+        await using FakeGatewayServer gateway = FakeGatewayServer.Start();
+        gateway.Routes["GET /v1/models"] = (200, """{"data":[{"id":"first"}],"has_more":true,"last_id":"first"}""");
+        gateway.Routes["GET /v1/models?limit=1000&after_id=first"] = (200, """{"data":[{"id":"second"}],"has_more":false}""");
+        PlanDefinition plan = Load($$"""
+            "q": { "baseUrl": "{{gateway.BaseUrl}}", "model": "Qwen" }
+            """);
+
+        Assert.False(await RunAsync(plan));
+        Assert.Contains(HaltOf(plan)!.FailedChecks!, c => c.Reason.Contains("'first', 'second'", StringComparison.Ordinal));
+        Assert.Equal(0, gateway.Count("POST /v1/messages"));
+    }
+
+    /// <summary>A gateway that ignores the cursor, fails a page, or omits <c>last_id</c>: warn, never halt or loop.</summary>
+    [Theory]
+    [InlineData("""{"data":[{"id":"first"}],"has_more":true,"last_id":"first"}""", null, 2)]
+    [InlineData("""{"data":[{"id":"first"}],"has_more":true,"last_id":"first"}""", 500, 2)]
+    [InlineData("""{"data":[{"id":"first"}],"has_more":true}""", null, 1)]
+    public async Task ListingThatCannotBeCompleted_WarnsAndLetsTheMessagesProbeDecide(string page, int? nextStatus, int listings)
+    {
+        await using FakeGatewayServer gateway = FakeGatewayServer.Start();
+        gateway.Routes["GET /v1/models"] = (200, page);
+        if (nextStatus is { } status)
+        {
+            gateway.Routes["GET /v1/models?limit=1000&after_id=first"] = (status, "{}");
+        }
+
+        gateway.Routes["POST /v1/messages"] = (200, OkMessage);
+        PlanDefinition plan = Load($$"""
+            "q": { "baseUrl": "{{gateway.BaseUrl}}", "model": "Qwen" }
+            """);
+
+        var console = new StringWriter();
+        Assert.True(await RunAsync(plan, Options(), console), console.ToString());
+        Assert.Contains("cannot be confirmed present", console.ToString(), StringComparison.Ordinal);
+        Assert.Equal(listings, gateway.Count("GET /v1/models"));
+        Assert.Equal(1, gateway.Count("POST /v1/messages"));
+    }
+
     [Fact]
     public async Task ModelNotListed_Halts_NamingIt()
     {
