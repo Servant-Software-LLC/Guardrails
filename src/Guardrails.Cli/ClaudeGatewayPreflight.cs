@@ -1110,7 +1110,8 @@ public static class ClaudeGatewayPreflight
         Reason = reason
     };
 
-    private static void RecordHalt(PlanDefinition plan, RunJournal journal, List<PlanPreflightCheck> failures)
+    internal static void RecordHalt(
+        PlanDefinition plan, RunJournal journal, List<PlanPreflightCheck> failures, string headlinePrefix = HeadlinePrefix)
     {
         var section = new PlanPreflightsSection
         {
@@ -1124,11 +1125,16 @@ public static class ClaudeGatewayPreflight
         {
             Kind = RunHaltKind.PlanPreflightFailed,
             HaltedAt = DateTimeOffset.UtcNow,
-            Headline = HeadlinePrefix + string.Join(", ", failures.Select(c => c.Name).Distinct(StringComparer.Ordinal)),
+            Headline = headlinePrefix + string.Join(", ", failures.Select(c => c.Name).Distinct(StringComparer.Ordinal)),
             FailedChecks = [.. failures.Select(c => new FailedGuardrail { Name = c.Name, Reason = c.Reason! })]
         };
 
-        PlanPhaseJournalWriter.Update(plan.PlanDirectory, document => document with { PlanPreflights = section, Halt = halt });
+        PlanPhaseJournalWriter.Update(plan.PlanDirectory, document => document with
+        {
+            // A "passed" marker stays: without it, a resume would re-run baseline preflights on half-finished work.
+            PlanPreflights = document.PlanPreflights is { Status: PlanPhaseStatus.Passed } passed ? passed : section,
+            Halt = halt
+        });
     }
 
     private static void WriteFailureReport(IReadOnlyList<PlanPreflightCheck> failures, TextWriter? consoleOut)

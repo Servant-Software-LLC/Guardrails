@@ -7316,6 +7316,33 @@ except that since #816 a serial prompt ACTION gets the write-scope hook below, a
   stash collision); it is not a security sandbox against a deliberately adversarial agent. The
   write-scope CHECK (§3.4) remains the INNER, unaffected boundary underneath it.
 
+#### 9.4.1 The launch-time check that the hook is active (issue #848)
+
+Claude Code drops a whole `--settings` file, hooks included, over one key of the wrong type, and the run then looks
+normal with nothing contained. So `guardrails run` proves the hook works before the first task, and again on every resume.
+The check runs for each `claude` block when the run attaches a hook (worktree mode, or serial with a declared
+`writeScope`) and the plan has a prompt to dispatch.
+
+It launches the block's own `command`, arguments and hook files through the real runner, pointed at a stand-in for the
+Messages API on a loopback port. The stand-in asks for one `Write` outside the worktree and reads what comes back. **No
+model is called, and none of the operator's credentials are used.** A direct block gets an empty scratch
+`CLAUDE_CONFIG_DIR`; of the user's and the project's own settings only `disableAllHooks` is carried over, so none of their
+hooks run.
+
+One line per block is printed. Its start is fixed, so a script can grep for it:
+
+| Line | Meaning | Effect |
+|---|---|---|
+| `Containment hook: ACTIVE (runner '<block>'): …` | the hook refused the write | the run goes on |
+| `Containment hook: NOT ACTIVE (runner '<block>'): …` | the write went through, or something other than the hook refused it | halt, exit `2` |
+| `Containment hook: UNCONFIRMED (runner '<block>'): …` | the CLI never got to the write | gateway block: halt, exit `2`. Direct block: a WARNING, because a login policy or wrapper can refuse a stand-in |
+| `Containment hook: NOT NEEDED (runner '<block>'): …` | the block offers neither `Write` nor `Edit` | the run goes on |
+
+A halt is journaled as `halt.kind: plan-preflight-failed` with the headline prefix `containment hook check FAILED — halting
+before scheduling any task: `, and the probe's folder is kept as evidence. A `planPreflights` section that already says
+`passed` is left alone. **Limit:** this proves the hook runs for a file-editing tool. What a `Bash` command writes is
+only seen as far as §9.4 describes.
+
 ### 9.5 Prompt-output staging: STATE_OUT / VERDICT_OUT never target the plan folder directly (issue #266)
 
 A plan folder nested under `.claude/` (a natural place to keep one — `/plan-breakdown` puts the

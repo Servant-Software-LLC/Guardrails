@@ -208,6 +208,9 @@ terminal row, and the security posture are the SSOT, not duplicated here:
   the GC's exit sweep). `maxParallelism` defaults to **3**. The user's checkout is **read-only
   for the entire run**; the only optional write to the user's branch is `--merge-on-success`
   (AI-merge is withheld at that boundary).
+- **Launch-time hook check (#848, SSOT section 9.4.1):** before any task, `guardrails run` has each `claude` block try one
+  write outside the worktree against a loopback stand-in API (no model call) and prints `Containment hook: ACTIVE | NOT
+  ACTIVE | UNCONFIRMED | NOT NEEDED`. NOT ACTIVE halts with exit 2; so does UNCONFIRMED on a gateway block.
 - **Runtime containment hook + stash safety (issues #199/#192, SSOT section 9.4):** the write-scope
   CHECK (section 3.4 above) is a post-hoc, INNER boundary -- it only ever sees the segment's own
   `git diff`, so a write to an absolute path OUTSIDE the segment (a sibling task's tree, the user's
