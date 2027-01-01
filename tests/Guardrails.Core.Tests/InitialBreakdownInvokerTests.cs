@@ -1,4 +1,6 @@
+using Guardrails.Core.Breakdown;
 using Guardrails.Core.Execution;
+using Guardrails.Core.Prompts;
 
 namespace Guardrails.Core.Tests;
 
@@ -73,6 +75,77 @@ public sealed class InitialBreakdownInvokerTests : IDisposable
         BreakdownInvocationPlan p = Prepare("# Tiny\n\n- One item.\n", out _);
 
         Assert.Contains("guardrails validate", p.Prompt, StringComparison.Ordinal);
+    }
+
+    /// <summary>#846: sessions searched above the repository and copied another project's plan.</summary>
+    [Fact]
+    public void Prepare_KeepsTheSessionInThisRepository()
+    {
+        BreakdownInvocationPlan p = Prepare("# Tiny\n\n- One item.\n", out _);
+
+        Assert.Contains("Stay in this repository", p.Prompt, StringComparison.Ordinal);
+    }
+
+    /// <summary>#845: a session ran <c>git checkout README.md</c> in the operator's checkout.</summary>
+    [Fact]
+    public async Task TheSession_IsRefusedCommandsThatDiscardWorkOrInstallPackages()
+    {
+        BreakdownInvocationPlan p = Prepare("# Tiny\n\n- One item.\n", out _);
+        var runner = new CapturingRunner();
+
+        await new InitialBreakdownInvoker(runner).InvokeAsync(p, _root, TestContext.Current.CancellationToken);
+
+        List<string> args = [.. ClaudePromptRunner.BuildArguments(runner.Seen!)];
+        string[] refused = args[args.IndexOf("--disallowedTools") + 1].Split(',');
+        Assert.Contains("Bash(git checkout:*)", refused);
+        Assert.Contains("Bash(git -C * reset*)", refused);
+        Assert.Contains("Bash(pip3 install:*)", refused);
+        Assert.Contains("Bash", args[args.IndexOf("--allowedTools") + 1].Split(',')); // still free to build and test
+    }
+
+    [Fact]
+    public void OutsideReads_NamesOnlyWhatIsOutsideTheRepository_Once()
+    {
+        string repo = Directory.CreateDirectory(Path.Combine(_root, "repo")).FullName;
+        string workspace = Directory.CreateDirectory(Path.Combine(repo, "docs", "plans")).FullName;
+        Directory.CreateDirectory(Path.Combine(repo, ".git"));
+        string sibling = Path.Combine(_root, "repo-other", "guardrails.json"); // shares the repository's name as a prefix
+        string log = Path.Combine(_root, "stream.jsonl");
+        File.WriteAllLines(log,
+        [
+            ToolUse("Read", "file_path", Path.Combine(repo, "src", "a.cs")), // in the repository, above the workspace
+            ToolUse("Read", "file_path", sibling),
+            ToolUse("Glob", "path", sibling),
+            ToolUse("Write", "file_path", Path.Combine(_root, "elsewhere.txt")),
+            ToolUse("Grep", "pattern", "no path"),
+            "{\"type\":\"assistant\",\"message\":{\"content\":[{\"type\":\"tool_use\""
+        ]);
+
+        Assert.Equal([sibling], OutsideReads.Find(log, workspace));
+        Assert.Empty(OutsideReads.Find(Path.Combine(_root, "absent.jsonl"), workspace));
+    }
+
+    private static string ToolUse(string tool, string key, string value) =>
+        System.Text.Json.JsonSerializer.Serialize(new
+        {
+            type = "assistant",
+            message = new
+            {
+                content = new[] { new { type = "tool_use", name = tool, input = new Dictionary<string, string> { [key] = value } } }
+            }
+        });
+
+    private sealed class CapturingRunner : IPromptRunner
+    {
+        public string Name => "capturing";
+
+        public PromptInvocation? Seen { get; private set; }
+
+        public Task<PromptResult> RunAsync(PromptInvocation invocation, CancellationToken cancellationToken)
+        {
+            Seen = invocation;
+            return Task.FromResult(new PromptResult { Completed = true, IsError = false, Summary = "done" });
+        }
     }
 
     [Fact]

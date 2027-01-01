@@ -246,6 +246,12 @@ public sealed record PromptRunnerSettings
     /// <summary>Tools the runner is allowed to use. Empty = pass no <c>--allowedTools</c> (runner default).</summary>
     public IReadOnlyList<string> AllowedTools { get; init; } = [];
 
+    /// <summary>
+    /// Tools refused even when <see cref="AllowedTools"/>, or the operator's own settings, would allow them (#845). Set by
+    /// the harness for its own sessions, not a <c>guardrails.json</c> key. Only the claude runner applies it.
+    /// </summary>
+    public IReadOnlyList<string> DisallowedTools { get; init; } = [];
+
     /// <summary>Turn ceiling for the runner. Default 50 (SSOT §2 example).</summary>
     public int MaxTurns { get; init; } = 50;
 

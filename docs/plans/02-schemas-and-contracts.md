@@ -6631,6 +6631,16 @@ Three contract points, each the answer to a question the wave path never had to 
   which `AnswerableGates` lists as NON-answerable, **not** of which door authored the folder — a CLI entry
   point must not hand back with one command what that gate exists to withhold.
 
+**What a breakdown session may do (#845, #846).** Both doors grant the same tools: `Read`, `Write`, `Edit`, `Grep`,
+`Glob` and `Bash`. A borrowed block's `allowedTools` does **not** apply, and the verb's header says so, because the skill
+has to build, test and run the checks it writes. On a `claude` runner these commands are refused, whatever the operator's
+settings allow: `git checkout`, `switch`, `restore`, `reset`, `clean` and `stash` (an initial breakdown runs in the
+operator's own checkout), and common package installs. This prevents accidents; it is not a sandbox. Claude Code applies
+the rules to each part of a chained command, but not inside `bash -c "…"` or a script.
+The prompt tells the session to stay in the repository and not to copy other projects' plans. Afterwards `guardrails
+breakdown` prints a `NOTE` naming any path outside the repository that the session opened with `Read`, `Grep` or `Glob`.
+Reads through the shell are not seen.
+
 Exit codes: `0` authored and validated · `2` authored but **not** clean (validate failed, or the session was
 cut off — the folder is on disk and a cut-off session can leave a valid prefix worth keeping) · `1` the tool
 could not do the job (bad input, no resolvable runner, non-empty target without `--force`). The `2`/`1` split

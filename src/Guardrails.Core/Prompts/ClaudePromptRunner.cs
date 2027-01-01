@@ -264,6 +264,12 @@ public sealed class ClaudePromptRunner : IPromptRunner
         args.Add("--allowedTools");
         args.Add(string.Join(",", ResolveToolGrants(settings.AllowedTools).Effective));
 
+        if (settings.DisallowedTools.Count > 0)
+        {
+            args.Add("--disallowedTools");
+            args.Add(string.Join(",", settings.DisallowedTools));
+        }
+
         args.Add("--add-dir");
         args.Add(invocation.PlanDirectory);
 

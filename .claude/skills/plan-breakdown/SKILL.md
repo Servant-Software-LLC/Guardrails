@@ -119,6 +119,9 @@ and only then does `guardrails run` execute it.
    A plan can be brownfield in one area and greenfield in another (it extends an existing
    project AND adds a new one); scope `$baselineArea` to the EXISTING-tests portion only, one entry
    per touched test project.
+   **Stay inside the workspace's repository (#846).** Do not search the folders above or beside it. Another
+   project's plan is not an example: never copy its tasks, `stableId`s, guardrails or settings. This skill and
+   its `references/` are the only examples. (The user naming another file to read is fine.)
 6. **Detect the stack** from the workspace and load the matching stack file
    (`references/stacks/<stack>.md`) BEFORE guardrail selection (Steps 4–6):
 
