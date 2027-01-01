@@ -9635,6 +9635,40 @@ it, and a plan with neither gets a `NOTE` saying so.
 Exit `0` with no error, else `1`. `guardrails breakdown` runs the same pass after `validate`: a plan error fails the
 breakdown, an inconclusive result is printed as a warning. `guardrails run` does not run it.
 
+### 12.6 Machine-readable status (`status --json`, issue #852)
+
+`guardrails status <folder> --json` prints one JSON document on stdout, for CI and other outer harnesses. Notices go to
+stderr. It is read-only and works during a run. **`schemaVersion` is `1`.** Fields may be added without raising it; a
+rename, a removal or a change of meaning raises it. Every field below is always present, `null` when it does not apply.
+
+```jsonc
+{
+  "schemaVersion": 1,
+  "plan": "feature", "planDirectory": "/abs/plans/feature", "planHash": "sha256:…",
+  "run": "2026-12-31T21-53-12Z-a8e4",
+  "state": "ended",              // not-run | running | ended | exited-without-finishing | unknown (§7 owner)
+  "finishedAt": "…",
+  "succeeded": false,            // the run ENDED, every task succeeded, and no gate halted it
+  "summary": "halted at 02-implement (needs-human)",   // for people; do not parse
+  "costUsd": 1.25,
+  "halt": { "kind": "plan-guardrail-failed", "headline": "…", "wave": null, "failedChecks": [{ "name": "…", "reason": "…" }] },
+  "delivery": { "delivered": false, "outcome": "not-attempted", "branch": "guardrails/feature" },   // tokens as in §7
+  "tasks": [{                    // plan order
+    "id": "02-implement",
+    "outcome": "needs-human",    // pending | running | interrupted | succeeded | needs-human | blocked | failed
+    "kind": "blocked-work",      // the agent's own classification (§7 needsHumanKind)
+    "claim": "…",                // the agent's own words. The harness records this; it does not verify it
+    "lastAttemptOutcome": "needs-human",                // §7 attempt outcome token
+    "failedGuardrails": [{ "name": "…", "reason": "…" }],   // of the last attempt
+    "attempts": 2, "model": "…", "runner": "…", "logDir": "/abs/…/attempt-2"   // of the last attempt
+  }]
+}
+```
+
+`kind` and `claim` are set only when the agent itself stopped. A task that ran out of retries is `needs-human` with
+`failedGuardrails` and no claim. Exit `0` whatever the run's result, so read `succeeded`. A plan that cannot be loaded
+exits `1` and prints `{ "schemaVersion": 1, "error": "…", "details": ["GR…"] }`.
+
 ---
 
 ## 13. Review marker (`state/guardrails-review.json`)

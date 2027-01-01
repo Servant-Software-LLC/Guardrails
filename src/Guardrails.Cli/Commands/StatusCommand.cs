@@ -28,12 +28,50 @@ public static class StatusCommand
 
         var command = new Command("status", "Show per-task status from the run journal (read-only).");
         command.Add(folderArgument);
+        var jsonOption = new Option<bool>("--json")
+        {
+            Description = "Print one JSON document for programs instead of the table (SSOT §12.6). Notices go to stderr."
+        };
+        command.Add(jsonOption);
 
-        command.SetAction(parseResult => Run(
-            FolderArgument.ResolveAndAnnounce(parseResult.GetValue(folderArgument), io.Out),
-            io,
-            processProbe ?? SystemProcessProbe.Instance));
+        command.SetAction(parseResult =>
+        {
+            bool json = parseResult.GetValue(jsonOption);
+            string folder = FolderArgument.ResolveAndAnnounce(parseResult.GetValue(folderArgument), json ? io.Error : io.Out);
+            IProcessProbe probe = processProbe ?? SystemProcessProbe.Instance;
+            return json ? RunJson(folder, io, probe) : Run(folder, io, probe);
+        });
         return command;
+    }
+
+    private static int RunJson(string folder, IConsoleIo io, IProcessProbe processProbe)
+    {
+        PlanProbe.Result probe = PlanProbe.LoadAndValidate(folder);
+        if (probe.HasErrors || probe.Plan is null)
+        {
+            StatusJson.Write(
+                StatusJson.Error(probe.Diagnostics
+                    .Where(d => d.Severity == Core.Loading.DiagnosticSeverity.Error)
+                    .Select(d => $"{d.Code} {d.Path}: {d.Message}")),
+                io.Out);
+            return ExitCodes.HarnessError;
+        }
+
+        string journalPath = RunJournal.PathFor(probe.Plan.PlanDirectory);
+        if (!File.Exists(journalPath))
+        {
+            StatusJson.Write(StatusJson.NotRun(probe.Plan), io.Out);
+            return ExitCodes.Success;
+        }
+
+        JournalDocument document = JournalReader.Read(journalPath);
+        RunLivenessState liveness = RunLiveness.Assess(document.Owner, RunLiveness.ThisHost(), processProbe);
+        StatusJson.Write(
+            StatusJson.Of(
+                probe.Plan, document, liveness, ReadEventLines(probe.Plan.PlanDirectory, document.RunId),
+                status => StatusCell(status, liveness)),
+            io.Out);
+        return ExitCodes.Success;
     }
 
     private static int Run(string folder, IConsoleIo io, IProcessProbe processProbe)
