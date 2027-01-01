@@ -1649,7 +1649,8 @@ guardrails, and GR2037 entry `#608b` (§4.6) keeps it that way.
   "description": "Solution builds clean",
   "args": ["--configuration", "Release"],
   "timeoutSeconds": 600,
-  "expectedDurationSeconds": 900   // optional progress hint (§4.1.1) — NOT a bound (that is timeoutSeconds)
+  "expectedDurationSeconds": 900,  // optional progress hint (§4.1.1) — NOT a bound (that is timeoutSeconds)
+  "passesOnBase": "regression guard: the existing suite must stay green"  // optional (§4.1.2): why it passes before any work
 }
 ```
 
@@ -1663,6 +1664,14 @@ elapsed, expected ~15m)...` — and once elapsed exceeds it by a multiple (≥ 3
 may be stuck`. Absent ⇒ the heartbeat shows elapsed only. A present-but-non-positive value is a validation
 **ERROR (GR2036)** — it can never be a real duration. The field is **author-settable now**; auto-populating
 it from the `#302` author-time smoke-test's observed wall-clock is a deferred follow-up.
+
+#### 4.1.2 `passesOnBase` — a check that is meant to pass from the start (issue #850)
+
+An **optional** non-empty string: why this check passes before any work is done. Only `validate --fail-first` (§12.5)
+reads it; a run ignores it. It silences **GR2094** for that check and is itself tested: a declared check that fails on the
+base is **GR2095**. Any other value, `true` included, is a load **ERROR (GR2098)**, because the reason is the point. The
+sidecar is part of `PlanDefinitionHash` (§7.3), so adding or changing it makes the review marker stale. Preflights never
+need it: they are always expected to pass on the base.
 
 ### 4.2 Prompt guardrails (`*.prompt.md`)
 
@@ -2052,7 +2061,7 @@ and naming both colliding lines.
 **What deliberately stayed OUT of `validate`.** The sibling failures — a guardrail already green before its
 task runs, one that THROWS at runtime (non-fatal under `$ErrorActionPreference = 'Continue'`, silently skipping
 a comment/string strip and changing the guardrail's meaning), and a `--filter` matching nothing — genuinely
-require execution. They live in the `/guardrails-review` and `/plan-breakdown` skill phases instead, where a
+require execution. (The first now has an opt-in, `validate --fail-first`, §12.5.) They live in the `/guardrails-review` and `/plan-breakdown` skill phases instead, where a
 human or agent is driving and can accept the cost and the side effects. A fourth defect in this family is not
 decidable from one script's text at all — it needs the union of every task's `writeScope` and the workspace's
 current bytes; see §4.8.
@@ -7684,6 +7693,13 @@ rather than by rule.)*
 | `GR2085` | warning | `ClaudeModelNameToGateway` (§9.10, issue #782, #570 trap 1) — a Claude model name would reach a gateway block: a string containing `claude` anywhere (so `anthropic.claude-…` and `us.anthropic.claude-…` count) or an alias (`sonnet`, `opus`, `haiku`, `fable`, `opusplan`, `default`), compared case-insensitively after removing any trailing `[…]` suffix such as `[1m]`. Sources scanned — THE reach set (`ClaudeGatewayReach`), the same pairs the preflight probes: the gateway block's `model` and `guardrailOverrides.model`, and a task's `action.model` pin when that task's action dispatches to the block (`action.runner`, else the effective default). A `routing` tier or a judge's `runner:` pin resolves to the block's OWN `model`, which the first source already covers. A model flag in a gateway block's `extraArgs` is `GR2084`, not this. A WARNING, because a LiteLLM `model_list` may map that name on purpose |
 | `GR2087` | warning | `GuardrailOverridesKeyIgnored` (§9.10, issue #782 review) — a `guardrailOverrides` sub-block on a NON-`claude` prompt runner carries a key that is not a per-prompt setting and so does nothing there: today the gateway keys `baseUrl`, `authTokenEnv`, `backendModel` and `contextTokens`. On a `claude` block the same keys are `GR2084` (an error, since they would silently fail to redirect a gateway); on any other kind the block can never be a gateway, so the finding adds no error to a path unrelated to gateways |
 | `GR2088` | error | `StallTimeoutNegative` (§9, issue #811) — a prompt runner block's `stallTimeoutSeconds` is negative. `0` disables the task-action stall bound and an absent key derives it from the action timeout; a negative bound has no meaning |
+| `GR2092` | error | `TaskHasNoFailingCheck` (§12.5, issue #850) — `--fail-first` only: no script check of the task fails on the base commit |
+| `GR2093` | error | `NoGateFailsOnBase` (§12.5, issue #850) — `--fail-first` only: no whole-repo gate fails on the base commit |
+| `GR2094` | warning | `CheckPassesOnBase` (§12.5, issue #850) — `--fail-first` only: a check passes on the base and declares no `passesOnBase` reason |
+| `GR2095` | error | `DeclaredPassFailsOnBase` (§4.1.2, issue #850) — `--fail-first` only: a check declared `passesOnBase` fails on the base |
+| `GR2096` | error | `FailFirstInconclusive` (§12.5, issue #850) — `--fail-first` only: it could not tell (no base commit, a preflight that does not pass there, or a deciding check that gave no verdict). Says nothing about whether the plan is good |
+| `GR2097` | warning | `EveryCheckDeclaredPassing` (§12.5, issue #850) — `--fail-first` only: every script check of a task, or every gate, is declared `passesOnBase` |
+| `GR2098` | error | `PassesOnBaseNeedsReason` (§4.1.2, issue #850) — `passesOnBase` is not a non-empty string. Reported by the loader, so plain `validate` and `run` report it too |
 | `GR2091` | warning | `CheckLocatesRepoFromItsOwnPath` (§5.1, issue #858) — a script check climbs ABOVE the plan folder from its own path (`dirname "$0"`, `__file__`, `$PSScriptRoot`) to find the repository. Checks run from the plan folder in the operator's checkout, so in worktree mode it reads that checkout and never the task's work. Fix: start from `GUARDRAILS_WORKSPACE` or the cwd. Not reported: a body that reads `GUARDRAILS_WORKSPACE`, a self-path that stays inside the plan folder, and a climb split across several statements (a limit, not a guarantee) |
 | `GR2090` | warning | `WriteScopeExtensionlessFile` (§3.4, issue #838) — a `writeScope` entry is a well-known extensionless FILE name (`Dockerfile`, `Containerfile`, `Makefile`, `GNUmakefile`, `LICENSE`, `LICENCE`, `COPYING`, `Jenkinsfile`, `Procfile`, `Vagrantfile`, `Gemfile`, `Rakefile`, `Brewfile`, `Justfile`, `Pipfile`, `Tiltfile`, `Caddyfile`, `Podfile`, `CODEOWNERS`; case-insensitive) with no `*` and no trailing `/`. The matcher reads a bare entry with no extension as a DIRECTORY prefix (`Dockerfile` → `Dockerfile/**`), so the file itself is out of scope. Fix: `Dockerfile*` (or `Dockerfile/` if it really is a directory). Closed list by design: `src` is a legitimate directory entry and an unknown extensionless name cannot be told from one, so it is NOT flagged (a limit, not a guarantee) |
 | `GR2089` | warning | `StallTimeoutInGuardrailOverrides` (§9, issue #811 review) — `stallTimeoutSeconds` appears under a block's `guardrailOverrides`. The bound is block-level and applies to task actions only; judges never read it, so the key does nothing there |
@@ -9552,6 +9568,44 @@ of an in-flight run is valid and never errors.
 **Deliberately NOT in `validate`** (which is static/offline). `validate` runs in editors, in CI, and mid-authoring by the breakdown agent; making it execute arbitrary PowerShell would be a semantic change. Sample verification is harness-executed instead, once by the verb and once by the pre-DAG preflight phase (below).
 
 **Running the `.invalid` half is a can-never-FAIL detector.** The harness already lints guardrails that cannot PASS (`GR2055`, §4.7); running the `.invalid` half catches the opposite and far more dangerous polarity — the guardrail that can never FAIL. An operator who understands that this check exists to catch a guardrail that can *never fail* will not delete it when it is inconvenient.
+
+### 12.5 Fail-first (`validate --fail-first`, issue #850)
+
+A check that passes on unchanged code says nothing about the work. `guardrails validate <folder> --fail-first` runs the
+static checks and, when they report no error, runs the plan's script checks against the code the run would start from.
+Design: `docs/plans/850-fail-first.charter.md`.
+
+**Plain `validate` stays static** (§12.4): it starts no plan script, and neither does any other command that loads a plan.
+The flag runs the plan's scripts with the operator's permissions, as `run` does, so use it only on a plan you trust.
+
+- **The base** is the workspace's `HEAD` commit. Uncommitted changes outside the plan folder are not part of it. A
+  waved plan checks only its first uncompleted wave; once a wave has completed, its base is the plan branch.
+- **The tree** is a throwaway worktree at the base, outside the plan's own worktree root, with the plan folder copied in
+  as it is on disk (without `logs/`, `state/run.json` and `state/state.json`). Checks run from that copy. It is reset
+  between tasks (files git ignores are kept), and removed at the end, on failure and on Ctrl+C.
+- **Each check** gets the cwd, interpreter, timeout and §5.1 variables a run would give it on a first attempt whose action
+  did nothing. In particular `GUARDRAILS_WORKSPACE` is the whole worktree for a plan that runs in worktree mode, and the
+  `workspace` folder for a serial one. Up to `maxParallelism` tasks run at once, each in its own worktree.
+- **Prompt checks are not run.** A task or gate folder with nothing else is reported as a `NOTE`.
+
+| Result | Code |
+|---|---|
+| A task's script checks include none that fails | `GR2092` error |
+| The whole-repo gates (`<plan>/guardrails/`, plus the wave's own) include none that fails | `GR2093` error |
+| A check passes and declares no reason | `GR2094` warning |
+| A check declared `passesOnBase` fails (it does not count as the failing check) | `GR2095` error |
+| Every check of a task, or every gate, is declared `passesOnBase` and passes | `GR2097` warning |
+| It could not tell | `GR2096` error |
+
+**"Could not tell" is never "fails".** A timeout, a check that could not start, exit 126 or 127, and the `.ps1` shim's 97
+are no verdict. If another check of the same task fails, that settles the task and the unknown one is a `NOTE`;
+otherwise it is `GR2096`. Preflights run first, because they must pass on the base: if one does not, the result is
+`GR2096` and nothing else runs. When `GR2096` is the only error the verdict is `INCONCLUSIVE`, not `FAILED`. **Limit:** a
+missing tool that makes a check exit 1 looks like a real failure. Preflights and `passesOnBase` checks are what expose
+it, and a plan with neither gets a `NOTE` saying so.
+
+Exit `0` with no error, else `1`. `guardrails breakdown` runs the same pass after `validate`: a plan error fails the
+breakdown, an inconclusive result is printed as a warning. `guardrails run` does not run it.
 
 ---
 

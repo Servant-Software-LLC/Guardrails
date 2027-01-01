@@ -1724,8 +1724,21 @@ public sealed class PlanLoader
             return guardrail;
         }
 
+        string? passesOnBase = null;
+        if (sidecar.PassesOnBase is { ValueKind: not JsonValueKind.Null } declared)
+        {
+            passesOnBase = declared.ValueKind == JsonValueKind.String ? declared.GetString()!.Trim() : null;
+            if (string.IsNullOrEmpty(passesOnBase))
+            {
+                passesOnBase = null;
+                diagnostics.Add(Error(DiagnosticCodes.PassesOnBaseNeedsReason, sidecarPath,
+                    "\"passesOnBase\" must be a non-empty string saying why this check is meant to pass before any work is done."));
+            }
+        }
+
         return guardrail with
         {
+            PassesOnBase = passesOnBase,
             Description = sidecar.Description,
             Args = sidecar.Args ?? [],
             TimeoutSeconds = sidecar.TimeoutSeconds,

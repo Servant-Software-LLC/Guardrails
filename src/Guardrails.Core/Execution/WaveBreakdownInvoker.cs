@@ -332,7 +332,7 @@ public sealed class WaveBreakdownInvoker
         sb.Append("- Every task needs >= 1 guardrail; insert guardrail-enabling tasks the brief omits.\n");
         sb.Append("- `dependsOn` is intra-wave only; state fragments are keyed by the wave-qualified id ")
           .Append($"`{wave.Dir}/<taskFolder>`.\n");
-        sb.Append("- Self-validate with `guardrails validate` before finishing; the output is a DRAFT a human reviews.\n\n");
+        sb.Append("- Self-validate with `guardrails validate --fail-first` before finishing; the output is a DRAFT a human reviews.\n\n");
 
         string? skill = TryLoadPlanBreakdownSkill();
         if (skill is not null)

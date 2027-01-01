@@ -1417,7 +1417,50 @@ public static class DiagnosticCodes
     /// </summary>
     public const string CheckLocatesRepoFromItsOwnPath = "GR2091";
 
-    // CURRENT next-free code: GR2092. GR2091 (CheckLocatesRepoFromItsOwnPath) is the last taken code
+    /// <summary>
+    /// GR2092 (ERROR) — no script check of a task fails on the base commit (#850), so the task would go green with no
+    /// work done. Reported by <c>validate --fail-first</c> only, which runs the checks.
+    /// </summary>
+    public const string TaskHasNoFailingCheck = "GR2092";
+
+    /// <summary>
+    /// GR2093 (ERROR) — no whole-repo gate fails on the base commit (#850), so the plan would finish green with no work
+    /// done. Reported by <c>validate --fail-first</c> only.
+    /// </summary>
+    public const string NoGateFailsOnBase = "GR2093";
+
+    /// <summary>
+    /// GR2094 (WARNING) — a check already passes on the base commit and does not say why (#850). Declare an intended
+    /// pass with <c>"passesOnBase": "&lt;why&gt;"</c> in the check's <c>.json</c>. Reported by <c>validate --fail-first</c> only.
+    /// </summary>
+    public const string CheckPassesOnBase = "GR2094";
+
+    /// <summary>
+    /// GR2095 (ERROR) — a check declared <c>passesOnBase</c> FAILS on the base commit (#850): the declaration is wrong, or
+    /// the base is already broken. Reported by <c>validate --fail-first</c> only.
+    /// </summary>
+    public const string DeclaredPassFailsOnBase = "GR2095";
+
+    /// <summary>
+    /// GR2096 (ERROR) — the fail-first check could not tell (#850): there is no base commit, a preflight does not pass on
+    /// it, or a check that decides the answer gave no verdict (timeout, abort, command not found). It says nothing about
+    /// whether the plan is good. Reported by <c>validate --fail-first</c> only.
+    /// </summary>
+    public const string FailFirstInconclusive = "GR2096";
+
+    /// <summary>
+    /// GR2097 (WARNING) — every script check of a task, or every whole-repo gate, is declared <c>passesOnBase</c> (#850),
+    /// so none of them shows that the work was done. Right for a pure refactor. Reported by <c>validate --fail-first</c> only.
+    /// </summary>
+    public const string EveryCheckDeclaredPassing = "GR2097";
+
+    /// <summary>
+    /// GR2098 (ERROR) — a check's <c>passesOnBase</c> is not a reason (#850): it must be a non-empty string saying why the
+    /// check is meant to pass before any work is done. <c>true</c> is not accepted.
+    /// </summary>
+    public const string PassesOnBaseNeedsReason = "GR2098";
+
+    // CURRENT next-free code: GR2099. GR2098 (PassesOnBaseNeedsReason) is the last taken code
     // above; GR2083 is RESERVED BY NAME above (#544) and GR2077 is RESERVED BY NAME below (issue #587
     // check B) — neither is free.
     // GR2072 (CheckSetPredatesSourceTree) remains the only code on this ladder that is NOT about the
