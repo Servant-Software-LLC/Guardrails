@@ -100,6 +100,7 @@ public sealed class PlanValidator
         ValidateGuardrailScriptsParse(plan, diagnostics);
         ValidateWriteScopes(plan, diagnostics);
         ValidateSelfLocatedChecks(plan, diagnostics);
+        ValidateTaskOrder(plan, diagnostics);
         ValidateStructuralOverScope(plan, diagnostics);
         ValidateMixedWriteMechanisms(plan, diagnostics);
         ValidateHandoffScopeCoverage(plan, diagnostics);
@@ -2048,6 +2049,19 @@ public sealed class PlanValidator
                     "task's work. Start from $GUARDRAILS_WORKSPACE, or use paths relative to the cwd (the harness sets " +
                     "both to the tree being checked). The script's own path is only for files inside the plan folder (SSOT §5.1)."));
             }
+        }
+    }
+
+    /// <summary>GR2099 WARNING (#851): a check needs code only a later task may change (<see cref="TaskOrderCheck"/>).</summary>
+    private static void ValidateTaskOrder(PlanDefinition plan, List<Diagnostic> diagnostics)
+    {
+        foreach (TaskOrderCheck.Finding finding in TaskOrderCheck.Find(
+            plan, path => TryReadAllText(path) is { } body ? StripCommentLines(body) : null, InvokesIntegrationCommand))
+        {
+            diagnostics.Add(Warning(DiagnosticCodes.CheckNeedsLaterTask, finding.Check.Path,
+                $"Check '{finding.Check.Name}' runs '{finding.Test}', which by its name tests '{finding.Subject}'. Only task " +
+                $"'{finding.Owner}' may change that file, and it does not run before this check, so this task may be unable to " +
+                "go green. Move the test into that task's check, or make this task depend on it."));
         }
     }
 
