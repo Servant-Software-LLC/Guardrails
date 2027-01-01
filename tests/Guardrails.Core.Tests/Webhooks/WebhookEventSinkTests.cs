@@ -1370,12 +1370,10 @@ public sealed class WebhookEventSinkTests
         };
 
         using var cts = new CancellationTokenSource();
-        // scale 0.2, NOT 0.05. At 0.05 the per-attempt timeout is 10s * 0.05 = 500ms, and under load the
-        // handler's 401 loses that race - the row is recorded as a TaskCanceledException instead, the
-        // positive control below finds no "401"/"Unauthorized" among the notices, and the test fails
-        // having proven nothing about secret redaction. Widening the budget keeps every assertion intact;
-        // this test measures notice CONTENT, never elapsed time.
-        var sink = new WebhookEventSink(DefaultUrl, authValue, "guardrails/test", notices.Add, handler, 0.2, cts.Token);
+        // The real budgets (scale 1.0). Scaled down, a busy machine outlasts them and the positive control below
+        // fails: at 0.05 the 401 lost to the 500 ms attempt timeout; at 0.2 the 2 s backlog budget ran out before the
+        // pump reached the 401 row, so it was never sent (#857). This test measures notice CONTENT, never elapsed time.
+        var sink = new WebhookEventSink(DefaultUrl, authValue, "guardrails/test", notices.Add, handler, 1.0, cts.Token);
 
         sink.Emit(Row("exhausts-retries"));
         sink.Emit(Row("hard-failure"));

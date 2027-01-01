@@ -160,7 +160,10 @@ public sealed class HostSleepCliTests
                 () => DateTimeOffset.UtcNow + (Interlocked.Increment(ref wallReads) > 1 ? TimeSpan.FromHours(2) : TimeSpan.Zero),
                 () => started.Elapsed),
             HeartbeatInterval = TimeSpan.FromMilliseconds(20),
-            HeartbeatDelay = (interval, ct) => { Interlocked.Increment(ref heartbeats); return Task.Delay(interval, ct); }
+
+            // The first beat is immediate: a heartbeat started before the executor listens loses the sleep (#857).
+            HeartbeatDelay = (interval, ct) =>
+                Interlocked.Increment(ref heartbeats) == 1 ? Task.CompletedTask : Task.Delay(interval, ct)
         };
         var io = new StringConsoleIo();
         var root = new RootCommand("test root");

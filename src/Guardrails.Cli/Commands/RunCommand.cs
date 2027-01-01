@@ -3644,9 +3644,7 @@ public static class RunCommand
         // sleep it detects on the in-flight attempts (run.json) and reports it (events.jsonl, the live view, --no-ui).
         HostSleepMonitor hostSleep = hostServices.HostSleep();
         using var heartbeatCts = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
-        Task heartbeat = Task.Run(
-            () => hostSleep.WatchAsync(hostServices.HeartbeatInterval, hostServices.HeartbeatDelay, heartbeatCts.Token),
-            CancellationToken.None);
+        Task heartbeat = Task.CompletedTask;
         try
         {
             // #596: the run's ONE worktree-mode resolution is handed to the factory rather than letting it
@@ -3655,6 +3653,10 @@ public static class RunCommand
                 plan, new ProcessRunner(), new PathExecutableProbe(), observer, driftAuthorization, waveDriftAuthorized,
                 breakdownConfirmations: breakdownConfirmations, junctionRoot: junctionRoot,
                 worktreeMode: worktreeMode, hostSleep: hostSleep);
+
+            // Only now: the executor built above is what listens to the monitor, and a check made before it subscribes
+            // consumes a sleep that nobody hears (#857). The monitor's clocks already run, so nothing is missed.
+            heartbeat = hostSleep.WatchAsync(hostServices.HeartbeatInterval, hostServices.HeartbeatDelay, heartbeatCts.Token);
             RunReport report = await scheduler.RunAsync(plan, cancellationToken).ConfigureAwait(false);
             return new RunExecution(report, scheduler);
         }
