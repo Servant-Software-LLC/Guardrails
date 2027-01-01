@@ -94,8 +94,7 @@ public sealed class StatusJsonTests
     public async Task ARunThatIsStillGoing_HasNotSucceededYet()
     {
         using StatePlanBuilder plan = TwoTaskPlan();
-        using var self = System.Diagnostics.Process.GetCurrentProcess();
-        WriteJournal(plan, new RunOwner { Pid = self.Id, ProcessStartedAt = self.StartTime, Host = RunLiveness.ThisHost() }, AllGreen());
+        WriteJournal(plan, RunLiveness.OwnerForThisProcess()!, AllGreen());
 
         JsonNode status = await StatusAsync(plan.PlanDir);
 
