@@ -41,6 +41,7 @@ public sealed class WaveBreakdownInvoker
     /// </summary>
     internal static IReadOnlyList<string> RefusedCommands { get; } =
     [
+        // #826 link-guard: no git command runs here, these verbs are only names in a list of commands to refuse
         .. new[] { "checkout", "switch", "restore", "reset", "clean", "stash" }
             .SelectMany(verb => new[] { $"Bash(git {verb}:*)", $"Bash(git -C * {verb}*)" }),
         .. new[]
