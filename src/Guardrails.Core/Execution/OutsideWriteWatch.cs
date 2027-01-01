@@ -123,7 +123,7 @@ internal sealed class OutsideWriteWatch
 
     private static IEnumerable<(string Where, string Path, string Change)> Compare(Snapshot before, Snapshot after)
     {
-        foreach (string where in new[] { "checkout", "git", "plan" })
+        foreach (string where in new[] { InCheckout, "git", "plan" })
         {
             if (!before.Places.TryGetValue(where, out Place? old) || !after.Places.TryGetValue(where, out Place? now))
             {
@@ -144,7 +144,7 @@ internal sealed class OutsideWriteWatch
 
         // The top level, for what git ignores. Anything git does list is already reported above, file by file, and a commit
         // that moved HEAD may have brought or removed tracked folders.
-        if (before.Places.TryGetValue("checkout", out Place? dirtyBefore) && after.Places.TryGetValue("checkout", out Place? dirtyAfter)
+        if (before.Places.TryGetValue(InCheckout, out Place? dirtyBefore) && after.Places.TryGetValue(InCheckout, out Place? dirtyAfter)
             && dirtyBefore.Head == dirtyAfter.Head
             && before.Places.TryGetValue(TopLevel, out Place? topBefore) && after.Places.TryGetValue(TopLevel, out Place? topAfter))
         {
@@ -153,7 +153,7 @@ internal sealed class OutsideWriteWatch
             {
                 if (!listed.Any(f => f == path || f.StartsWith(path + "/", StringComparison.Ordinal)))
                 {
-                    yield return ("checkout", path, change);
+                    yield return (InCheckout, path, change);
                 }
             }
         }
@@ -204,6 +204,7 @@ internal sealed class OutsideWriteWatch
     // --- snapshots -------------------------------------------------------------------------------------------------
 
     private const string Gone = "gone";
+    private const string InCheckout = "checkout";
     private const string TopLevel = "checkout (ignored files)";
 
     /// <param name="Stamp">Changes when the file does.</param>
@@ -225,7 +226,7 @@ internal sealed class OutsideWriteWatch
     private Snapshot Take()
     {
         var snapshot = new Snapshot();
-        Try("checkout", Checkout);
+        Try(InCheckout, Checkout);
         Try(TopLevel, CheckoutTopLevel);
         Try("git", GitFolder);
         Try("plan", PlanFolder);
