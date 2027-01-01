@@ -208,7 +208,13 @@ public sealed record PromptRunnerConfig
     public string? BackendModel { get; init; }
 
     /// <summary>
-    /// The gateway keys (<c>baseUrl</c>, <c>authTokenEnv</c>, <c>backendModel</c>, <c>contextTokens</c>) the block
+    /// Whether a gateway block's model may think (#853). Null = the key was absent: off when the gateway is on this
+    /// machine, otherwise Claude Code's own default. Block-level only.
+    /// </summary>
+    public bool? Thinking { get; init; }
+
+    /// <summary>
+    /// The gateway keys (<c>baseUrl</c>, <c>authTokenEnv</c>, <c>backendModel</c>, <c>contextTokens</c>, <c>thinking</c>) the block
     /// declared under <c>guardrailOverrides</c>, where they are NOT honoured (#782: block-level only). Recorded so
     /// the validator can report each as GR2084 rather than the loader silently dropping it. Empty for a block
     /// built in code rather than loaded.

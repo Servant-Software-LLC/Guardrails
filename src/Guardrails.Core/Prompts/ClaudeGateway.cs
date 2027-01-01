@@ -34,6 +34,19 @@ public sealed record ClaudeGatewayConfig
     /// <summary>What the backend must have loaded (§3.2), or null when the block declares no expectation.</summary>
     public string? BackendModel { get; init; }
 
+    /// <summary>The block's own <c>thinking</c> key (#853), or null when it declares none.</summary>
+    public bool? Thinking { get; init; }
+
+    /// <summary>
+    /// True when the harness turns thinking off: the block says so, or says nothing and its gateway is on this machine.
+    /// Claude Code otherwise asks every model for high-effort thinking, over whatever the local server was told.
+    /// </summary>
+    public bool ThinkingOff => !(Thinking ?? !IsOnThisMachine(BaseUrl));
+
+    /// <summary>Loopback only: a gateway elsewhere may front any model, so its default is not ours to change.</summary>
+    public static bool IsOnThisMachine(string baseUrl) =>
+        Uri.TryCreate(baseUrl, UriKind.Absolute, out Uri? uri) && uri.IsLoopback;
+
     /// <summary>The base URL with any userinfo removed — the only spelling provenance, summaries and logs carry.</summary>
     public string DisplayBaseUrl => RedactUserInfo(BaseUrl);
 
@@ -54,7 +67,8 @@ public sealed record ClaudeGatewayConfig
             AuthTokenEnv = string.IsNullOrWhiteSpace(block.AuthTokenEnv) ? null : block.AuthTokenEnv.Trim(),
             Model = string.IsNullOrWhiteSpace(block.Settings.Model) ? null : block.Settings.Model,
             ContextTokens = block.ContextTokens,
-            BackendModel = string.IsNullOrWhiteSpace(block.BackendModel) ? null : block.BackendModel.Trim()
+            BackendModel = string.IsNullOrWhiteSpace(block.BackendModel) ? null : block.BackendModel.Trim(),
+            Thinking = block.Thinking
         };
     }
 
@@ -145,6 +159,12 @@ public static class ClaudeGatewayEnvironment
     /// <summary>Suppresses Claude Code's non-essential traffic; any non-empty value means "set".</summary>
     public const string DisableNonessentialTraffic = "CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC";
 
+    /// <summary>
+    /// Claude Code's thinking budget; <c>0</c> makes it send no thinking request (#853). Not OWNED: an operator may still
+    /// set a budget in the block's <c>env</c>, unless the block declares <c>thinking</c>.
+    /// </summary>
+    public const string MaxThinkingTokens = "MAX_THINKING_TOKENS";
+
     /// <summary>The config directory the child reads user settings, credentials and state from.</summary>
     public const string ConfigDir = "CLAUDE_CONFIG_DIR";
 
@@ -206,6 +226,10 @@ public static class ClaudeGatewayEnvironment
         "CLAUDE_CODE_OAUTH_TOKEN",
         "CLAUDE_CODE_PROVIDER_MANAGED_BY_HOST"
     ];
+
+    /// <summary>True when <paramref name="name"/> is <see cref="MaxThinkingTokens"/>, compared case-insensitively.</summary>
+    public static bool IsMaxThinkingTokens(string name) =>
+        string.Equals(name.Trim(), MaxThinkingTokens, StringComparison.OrdinalIgnoreCase);
 
     /// <summary>True when <paramref name="name"/> is an owned variable, compared case-insensitively (GR2084's rule).</summary>
     public static bool IsOwned(string name) => OwnedNames.Contains(name.Trim(), StringComparer.OrdinalIgnoreCase);

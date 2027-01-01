@@ -1191,7 +1191,7 @@ public static class ClaudeGatewayPreflight
                           ? $" (backendModel '{declared}' matched)"
                           : string.Empty);
             string origin = pair.Source == ClaudeGatewayModelSource.BlockModel ? string.Empty : $" ({pair.Where})";
-            consoleOut.WriteLine($"Gateway: block '{block.Name}' → {display}, model '{pair.Model}'{origin}: {backend}.");
+            consoleOut.WriteLine($"Gateway: block '{block.Name}' → {display}, model '{pair.Model}'{origin}: {backend}.{ThinkingNote(block)}");
         }
 
         foreach (string note in notes)
@@ -1204,6 +1204,13 @@ public static class ClaudeGatewayPreflight
             consoleOut.WriteLine($"Note: {costNote}");
         }
     }
+
+    /// <summary>Says so when this block's model will not think, and how to change it when that is only the default (#853).</summary>
+    public static string ThinkingNote(PromptRunnerConfig block) =>
+        ClaudeGatewayConfig.From(block) is not { ThinkingOff: true } gateway ? string.Empty
+        : gateway.Thinking is not null ? " Thinking off."
+        : block.Settings.Env.Keys.Any(ClaudeGatewayEnvironment.IsMaxThinkingTokens) ? string.Empty
+        : " Thinking off (the default for a gateway on this machine; \"thinking\": true turns it on).";
 
     /// <summary>
     /// §4's run-start Note on how far <c>maxCostUsd</c> still applies. A gateway dispatch reports no cost, so the cap

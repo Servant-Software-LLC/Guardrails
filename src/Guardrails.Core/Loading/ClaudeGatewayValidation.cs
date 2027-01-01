@@ -56,7 +56,8 @@ internal static partial class ClaudeGatewayValidation
         [
             ("baseUrl", block.BaseUrl is not null),
             ("authTokenEnv", block.AuthTokenEnv is not null),
-            ("backendModel", block.BackendModel is not null)
+            ("backendModel", block.BackendModel is not null),
+            ("thinking", block.Thinking is not null)
         ];
 
         if (block.Kind != PromptRunnerKind.Claude)
@@ -130,6 +131,12 @@ internal static partial class ClaudeGatewayValidation
             ReportOwnedEnv(overrideEnv, $"{where}.guardrailOverrides.env", path, diagnostics);
         }
 
+        if (block.Thinking is not null)
+        {
+            ReportThinkingEnv(block.Settings.Env, $"{where}.env", path, diagnostics);
+            ReportThinkingEnv(block.GuardrailOverrides?.Env, $"{where}.guardrailOverrides.env", path, diagnostics);
+        }
+
         ReportSettingsFlag(block.Settings.ExtraArgs, $"{where}.extraArgs", path, diagnostics);
         if (block.GuardrailOverrides?.ExtraArgs is { } overrideArgs)
         {
@@ -190,6 +197,18 @@ internal static partial class ClaudeGatewayValidation
                 $"{key} sets '{name}', which a gateway dispatch OWNS: the harness sets it from the block itself " +
                 "(baseUrl, authTokenEnv, model, contextTokens) or fixes it outright, and no operator value could " +
                 $"re-enable what it disables. Remove '{name}' from {key} (SSOT §9.10)."));
+        }
+    }
+
+    /// <summary>GR2084: the block says twice whether its model may think (#853). Without the key, the variable alone is fine.</summary>
+    private static void ReportThinkingEnv(
+        IReadOnlyDictionary<string, string>? env, string key, string path, List<Diagnostic> diagnostics)
+    {
+        foreach (string name in (env?.Keys ?? []).Where(ClaudeGatewayEnvironment.IsMaxThinkingTokens))
+        {
+            diagnostics.Add(Error(DiagnosticCodes.ClaudeGatewayBlockInvalid, path,
+                $"{key} sets '{name}', but the block also declares 'thinking', which decides the same thing and would " +
+                "win. Keep one: 'thinking' for on or off, or the variable for a token budget (SSOT §9.10)."));
         }
     }
 

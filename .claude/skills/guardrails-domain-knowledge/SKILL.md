@@ -1265,7 +1265,8 @@ tiering as a working feature.
   behavior change). Manual live smoke: `scripts/smoke/cursor-live-smoke.ps1` (spends credit; not CI).
 - **claude GATEWAY blocks (#782, SSOT section 9.10) -- a local model behind Claude Code, not a new kind.** A
   `kind: "claude"` block with `baseUrl` (plus optional `authTokenEnv`, `backendModel`, and `contextTokens` =
-  the backend's PER-SLOT window) runs Claude Code through an Anthropic-compatible gateway (LiteLLM in front of
+  the backend's PER-SLOT window, and `thinking`, which defaults to OFF when the gateway is on this machine, #853)
+  runs Claude Code through an Anthropic-compatible gateway (LiteLLM in front of
   `llama-server`); it replaces #570's `claude-local` wrapper. The operator starts the services; the harness
   never does. **Gateway-ness lives on the runner INSTANCE (D3):** every dispatch to it is a gateway dispatch,
   whatever produced it. **Authority over the child (D1):** scrub inherited `ANTHROPIC_*` / `CLAUDE_CODE_USE_*` /

@@ -114,10 +114,12 @@ internal static class ClaudeGatewayLaunch
 
     /// <summary>
     /// The owned values (§1.2 step 3), in a stable order: base URL, token, the alias and subagent pins, the context
-    /// window when declared, the traffic switch, and the config directory.
+    /// window when declared, the traffic switch, the config directory, and thinking off when it is (#853).
+    /// <para>Thinking off has to be in the settings file as well as the environment, as every value here is: a project
+    /// settings file's <c>env</c> beats the process environment (measured on Claude Code 2.1.358).</para>
     /// </summary>
     internal static IReadOnlyList<KeyValuePair<string, string>> OwnedValues(
-        ClaudeGatewayConfig gateway, string token, string configDirectory)
+        ClaudeGatewayConfig gateway, string token, string configDirectory, IReadOnlyDictionary<string, string> blockEnv)
     {
         var owned = new List<KeyValuePair<string, string>>
         {
@@ -137,6 +139,14 @@ internal static class ClaudeGatewayLaunch
 
         owned.Add(new(ClaudeGatewayEnvironment.DisableNonessentialTraffic, "1"));
         owned.Add(new(ClaudeGatewayEnvironment.ConfigDir, configDirectory));
+
+        // The default yields to a budget the operator set in the block's env; a declared `thinking: false` does not.
+        if (gateway.ThinkingOff
+            && (gateway.Thinking is not null || !blockEnv.Keys.Any(ClaudeGatewayEnvironment.IsMaxThinkingTokens)))
+        {
+            owned.Add(new(ClaudeGatewayEnvironment.MaxThinkingTokens, "0"));
+        }
+
         return owned;
     }
 
@@ -147,7 +157,7 @@ internal static class ClaudeGatewayLaunch
     /// stream log can record them; their VALUES are never recorded.
     /// </summary>
     internal static (IReadOnlyDictionary<string, string> Environment, IReadOnlyList<string> Dropped) BuildEnvironment(
-        PromptInvocation invocation, IReadOnlyList<KeyValuePair<string, string>> owned)
+        PromptInvocation invocation, IReadOnlyList<KeyValuePair<string, string>> owned, bool thinkingDeclared = false)
     {
         var env = new Dictionary<string, string>(StringComparer.Ordinal);
         var dropped = new List<string>();
@@ -167,7 +177,8 @@ internal static class ClaudeGatewayLaunch
 
         foreach (KeyValuePair<string, string> entry in invocation.Settings.Env)
         {
-            if (ClaudeGatewayEnvironment.IsOwnedOrScrubbed(entry.Key))
+            if (ClaudeGatewayEnvironment.IsOwnedOrScrubbed(entry.Key)
+                || (thinkingDeclared && ClaudeGatewayEnvironment.IsMaxThinkingTokens(entry.Key)))
             {
                 dropped.Add(entry.Key);
                 continue;
@@ -297,4 +308,12 @@ internal static class ClaudeGatewayLaunch
     internal static bool ScrubInherited(string name) =>
         ClaudeGatewayEnvironment.IsScrubbed(name, ProcessRunner.EnvironmentNameComparison)
         || ClaudeGatewayEnvironment.OwnedNames.Any(owned => string.Equals(name, owned, ProcessRunner.EnvironmentNameComparison));
+
+    /// <summary>
+    /// <see cref="ScrubInherited"/>, plus an inherited thinking budget when the block declares <c>thinking</c> (#853): a
+    /// <c>0</c> exported in the operator's shell must not quietly undo <c>"thinking": true</c>.
+    /// </summary>
+    internal static bool ScrubInheritedWithThinking(string name) =>
+        ScrubInherited(name)
+        || string.Equals(name, ClaudeGatewayEnvironment.MaxThinkingTokens, ProcessRunner.EnvironmentNameComparison);
 }

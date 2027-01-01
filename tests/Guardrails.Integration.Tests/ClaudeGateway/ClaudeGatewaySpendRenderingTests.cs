@@ -82,7 +82,7 @@ public sealed class ClaudeGatewaySpendRenderingTests : IDisposable
 
         string output = await InvokeAsync("run", plan.PlanDir, "--no-ui", "--no-log-server");
 
-        Assert.Contains($"Gateway: block 'qwen' → {gateway.BaseUrl}, model 'Qwen': backend identity unverified.", output, StringComparison.Ordinal);
+        Assert.Contains($"Gateway: block 'qwen' → {gateway.BaseUrl}, model 'Qwen': backend identity unverified. Thinking off (the default", output, StringComparison.Ordinal);
         Assert.Equal("Total prompt cost: $1.8400 + 310.5k tok (gateway)", TotalLine(output));
         Assert.Contains("310.5k tok (gateway)", SummaryLineFor(output, "02-gw"), StringComparison.Ordinal);
         Assert.DoesNotContain("$5", output, StringComparison.Ordinal);
