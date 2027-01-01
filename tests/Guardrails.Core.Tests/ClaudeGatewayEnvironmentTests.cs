@@ -255,7 +255,8 @@ public sealed class ClaudeGatewayEnvironmentTests : IDisposable
             [ClaudeGatewayEnvironment.AuthToken] = ClaudeGatewayEnvironment.PlaceholderToken,
             [ClaudeGatewayEnvironment.MaxContextTokens] = "32768",
             [ClaudeGatewayEnvironment.DisableNonessentialTraffic] = "1",
-            [ClaudeGatewayEnvironment.ConfigDir] = call.Read(ClaudeGatewayEnvironment.ConfigDir)!
+            [ClaudeGatewayEnvironment.ConfigDir] = call.Read(ClaudeGatewayEnvironment.ConfigDir)!,
+            [ClaudeGatewayEnvironment.MaxThinkingTokens] = "0" // the gateway is on this machine (#853)
         };
         foreach (string alias in ClaudeGatewayEnvironment.ModelAliasNames)
         {

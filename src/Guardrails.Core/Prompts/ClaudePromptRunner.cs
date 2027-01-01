@@ -128,9 +128,10 @@ public sealed class ClaudePromptRunner : IPromptRunner
         }
 
         string configDirectory = ClaudeGatewayLaunch.ConfigDirectory(_gatewayRun, invocation);
-        IReadOnlyList<KeyValuePair<string, string>> owned = ClaudeGatewayLaunch.OwnedValues(gateway, token, configDirectory);
+        IReadOnlyList<KeyValuePair<string, string>> owned = ClaudeGatewayLaunch.OwnedValues(
+            gateway, token, configDirectory, invocation.Settings.Env);
         (IReadOnlyDictionary<string, string> environment, IReadOnlyList<string> dropped) =
-            ClaudeGatewayLaunch.BuildEnvironment(invocation, owned);
+            ClaudeGatewayLaunch.BuildEnvironment(invocation, owned, thinkingDeclared: gateway.Thinking is not null);
 
         string settingsPath = ClaudeGatewayLaunch.WriteSettingsFile(
             invocation,
@@ -141,7 +142,9 @@ public sealed class ClaudePromptRunner : IPromptRunner
         {
             Executable = _command,
             Arguments = [.. BuildArguments(stripped), "--settings", settingsPath],
-            ScrubInheritedEnvironment = ClaudeGatewayLaunch.ScrubInherited
+            ScrubInheritedEnvironment = gateway.Thinking is null
+                ? ClaudeGatewayLaunch.ScrubInherited
+                : ClaudeGatewayLaunch.ScrubInheritedWithThinking
         };
 
         var dialect = new StreamJsonCliDialect

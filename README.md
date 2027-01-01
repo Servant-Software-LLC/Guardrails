@@ -491,6 +491,9 @@ to the block. Put the variable's **name** in `guardrails.json`, never the key it
   and the run stops before any task if it doesn't match. Include the version (`qwen3.6-35b-a3b`, not `qwen`).
 - `contextTokens` is optional. It tells Claude Code to compact before the backend's per-slot window fills, and
   the run stops if it is larger than the slot.
+- `thinking` is optional. It is **off by default when the gateway is on this machine**, because Claude Code otherwise
+  asks for high-effort thinking and a local model can spend its whole answer on it. `"thinking": true` turns it on.
+  For a local model on another machine, set `"thinking": false`.
 - `permissionMode`, `allowedTools`, `maxTurns`, `env` and `extraArgs` work as on any `claude` block, with two
   exceptions: `ANTHROPIC_*` and the other variables Guardrails sets, and `--settings`, are rejected by
   `validate` (`GR2084`).

@@ -203,6 +203,10 @@ In the plan's `guardrails.json`, set `maxParallelism` and replace `promptRunners
   be smaller. Claude Code then compacts earlier, which keeps a local model's turns faster (64K is a good start).
   If attempts end with `context exhausted` (Claude Code's "Autocompact is thrashing"), the window is too small for
   the task: raise `contextTokens` toward that per-slot window before anything else.
+- **`thinking`** is off by default here, because the gateway is on this machine; the run header says so. Claude Code
+  otherwise asks for high-effort thinking even when the server was started without it, and a local model can use its
+  whole output that way and answer nothing. Set `"thinking": true` for a model that does better with it. If LiteLLM runs
+  on another machine, set `"thinking": false` yourself.
 - **Narrow the Bash grant.** Claude Code's system prompt already takes about 20K tokens, and a model that reads files
   with `Bash(cat …)` bypasses `Read`'s truncation and its "file unchanged" dedup. Give the block an `allowedTools`
   whose Bash entries cover only what the tasks run, for example `"Bash(dotnet *)"` and `"Bash(git status)"`, so file
@@ -275,7 +279,7 @@ guardrails run <plan>/
 The run header names each backend it verified, for example:
 
 ```
-Gateway: block 'qwen36' → http://127.0.0.1:4000, model 'Qwen': backend http://127.0.0.1:8080 Qwen3.6-35B-A3B (backendModel 'qwen3.6-35b-a3b' matched).
+Gateway: block 'qwen36' → http://127.0.0.1:4000, model 'Qwen': backend http://127.0.0.1:8080 Qwen3.6-35B-A3B (backendModel 'qwen3.6-35b-a3b' matched). Thinking off (the default for a gateway on this machine; "thinking": true turns it on).
 ```
 
 Before any task starts, the preflight halts the run, with the reason, if:
@@ -525,6 +529,7 @@ works on a stuck run without stopping it, so bundle before you kill the run (ste
 | Preflight names a settings file and a key | Step 4 | Remove the key from the repo file; ask your admin about a managed one |
 | Header: `backend identity unverified` | LiteLLM isn't reporting `/model/info`, a `model_name` has several backends, or the backend is not on this machine or a private network | Fix the LiteLLM config (one `api_base` per name) |
 | `validate`: `GR2009` "command not found" for `qwen36` | `"command": "claude"` is missing | Add it (step 5) |
+| Empty answers, or very slow turns with many output tokens | The model is thinking: the block sets `"thinking": true`, or the gateway is on another machine | Set `"thinking": false` on the block (step 5) |
 | Attempts end as `timeout` | Local models are slow | Raise the task's `timeoutSeconds` |
 | The run seems stuck for hours, and the Mac's battery drained | The Mac slept (lid closed on battery), so the model server stopped too; the run shows `host slept` lines | Plug in, or keep the lid open. Sleep does not count against a timeout, so the run resumes by itself when the Mac wakes |
 | Attempts end as `stalled`, often with `context compaction failed` in the summary | Reading the prompt, or a compaction, took longer than the stall bound (step 5) | Set `stallTimeoutSeconds` on the block to about twice `contextTokens` divided by the prompt speed, or lower `contextTokens` |

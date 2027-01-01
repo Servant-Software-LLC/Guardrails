@@ -491,6 +491,7 @@ public sealed class PlanLoader
             BaseUrl = raw.BaseUrl,
             AuthTokenEnv = raw.AuthTokenEnv,
             BackendModel = raw.BackendModel,
+            Thinking = raw.Thinking,
             GatewayKeysInOverrides = GatewayKeysInOverrides(raw.GuardrailOverrides)
         };
     }
@@ -528,7 +529,8 @@ public sealed class PlanLoader
             ("baseUrl", overrides.BaseUrl),
             ("authTokenEnv", overrides.AuthTokenEnv),
             ("backendModel", overrides.BackendModel),
-            ("contextTokens", overrides.ContextTokens)
+            ("contextTokens", overrides.ContextTokens),
+            ("thinking", overrides.Thinking)
         ];
 
         return candidates.Where(c => !AbsentAxis(c.Value, out _)).Select(c => c.Key).ToList();

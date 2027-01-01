@@ -191,6 +191,9 @@ internal sealed class RawPromptRunner
 
     // What the backend behind the gateway must have loaded (§3.2's match rule). Checked by the preflight.
     public string? BackendModel { get; set; }
+
+    // Whether the model may think (#853). Absent = off when the gateway is on this machine, else Claude Code's default.
+    public bool? Thinking { get; set; }
 }
 
 /// <summary>
@@ -239,6 +242,7 @@ internal sealed class RawPromptRunnerOverrides
     public JsonElement? AuthTokenEnv { get; set; }
     public JsonElement? BackendModel { get; set; }
     public JsonElement? ContextTokens { get; set; }
+    public JsonElement? Thinking { get; set; }
 
     // NOT an override (#811): the stall bound is block-level only and bounds task ACTIONS, which never use this
     // profile. Bound RAW so the loader can SEE it and warn (GR2089) instead of ignoring it without a word.

@@ -1351,7 +1351,8 @@ public static class DiagnosticCodes
     /// block with no <c>baseUrl</c>, or under <c>guardrailOverrides</c>; a gateway block with no <c>model</c>; an
     /// OWNED variable (<c>ANTHROPIC_BASE_URL</c>, <c>ANTHROPIC_AUTH_TOKEN</c>, the model-alias and subagent pins,
     /// <c>CLAUDE_CODE_MAX_CONTEXT_TOKENS</c>, <c>CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC</c>,
-    /// <c>CLAUDE_CONFIG_DIR</c>) in the block's <c>env</c>, compared case-insensitively; or <c>--settings</c> in
+    /// <c>CLAUDE_CONFIG_DIR</c>) in the block's <c>env</c>, compared case-insensitively; <c>MAX_THINKING_TOKENS</c> there
+    /// beside a declared <c>thinking</c> (#853); or <c>--settings</c> in
     /// either spelling in the block's <c>extraArgs</c> or <c>guardrailOverrides.extraArgs</c> — on a gateway
     /// dispatch the harness owns that flag.
     /// </summary>

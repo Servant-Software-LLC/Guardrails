@@ -139,6 +139,44 @@ public sealed class ClaudeGatewayRunnerTests : IDisposable
             System.Text.Json.Nodes.JsonNode.Parse(root.GetProperty("hooks").GetRawText())));
     }
 
+    /// <summary>
+    /// #853: off by default here (the gateway is on this machine), and an operator's own budget beats that default but
+    /// not a declared <c>thinking</c>. The settings file must agree: a project settings file beats the environment.
+    /// </summary>
+    [Theory]
+    [InlineData(null, null, "0", "0")]
+    [InlineData(null, "4096", "4096", null)]
+    [InlineData(false, "4096", "0", "0")]
+    [InlineData(true, "4096", null, null)]
+    public async Task Gateway_TurnsThinkingOff_InTheEnvironmentAndTheSettingsFile(
+        bool? thinking, string? operatorBudget, string? inEnvironment, string? inSettings)
+    {
+        string logDir = Path.Combine(_root, "attempt-thinking");
+        var settings = new PromptRunnerSettings
+        {
+            Model = "Qwen",
+            Env = operatorBudget is null ? new Dictionary<string, string>() : new Dictionary<string, string> { ["MAX_THINKING_TOKENS"] = operatorBudget }
+        };
+
+        await GatewayRunner(thinking: thinking).RunAsync(Invocation(settings, logDir), CancellationToken.None);
+
+        Assert.Equal(inEnvironment, ReadEnv().GetValueOrDefault("MAX_THINKING_TOKENS"));
+        using JsonDocument file = JsonDocument.Parse(
+            File.ReadAllText(Path.Combine(logDir, "claude-stream" + ClaudeGatewayLaunch.SettingsFileSuffix)));
+        Assert.Equal(
+            inSettings,
+            file.RootElement.GetProperty("env").TryGetProperty("MAX_THINKING_TOKENS", out JsonElement value) ? value.GetString() : null);
+    }
+
+    /// <summary>A budget exported in the operator's shell must not undo a declared <c>thinking</c>; without the key it is left alone.</summary>
+    [Fact]
+    public void AnInheritedBudget_IsScrubbed_OnlyWhenTheBlockDeclaresThinking()
+    {
+        Assert.True(ClaudeGatewayLaunch.ScrubInheritedWithThinking("MAX_THINKING_TOKENS"));
+        Assert.True(ClaudeGatewayLaunch.ScrubInheritedWithThinking("ANTHROPIC_API_KEY"));
+        Assert.False(ClaudeGatewayLaunch.ScrubInherited("MAX_THINKING_TOKENS"));
+    }
+
     [Fact]
     public async Task Gateway_DropsOwnedAndScrubbedKeys_ArrivingFromAnotherBlocksSettings_AndLogsTheNames()
     {
@@ -282,11 +320,11 @@ public sealed class ClaudeGatewayRunnerTests : IDisposable
         OperatingSystem.IsWindows() ? StringComparer.OrdinalIgnoreCase : StringComparer.Ordinal;
 
     private ClaudePromptRunner GatewayRunner(
-        ClaudeGatewayRunContext? context = null, int? contextTokens = null, string? authTokenEnv = null) =>
+        ClaudeGatewayRunContext? context = null, int? contextTokens = null, string? authTokenEnv = null, bool? thinking = null) =>
         new("qwen", _fake, new ProcessRunner(),
             new ClaudeGatewayConfig
             {
-                BlockName = "qwen", BaseUrl = Gateway, Model = "Qwen", ContextTokens = contextTokens, AuthTokenEnv = authTokenEnv
+                BlockName = "qwen", BaseUrl = Gateway, Model = "Qwen", ContextTokens = contextTokens, AuthTokenEnv = authTokenEnv, Thinking = thinking
             },
             context ?? new ClaudeGatewayRunContext { ConfigDirectory = Path.Combine(_root, "run-config") });
 

@@ -76,6 +76,7 @@ public sealed class ClaudeGatewayValidationTests : IDisposable
     [InlineData("baseUrl", "\"http://127.0.0.1:4000\"")]
     [InlineData("authTokenEnv", "\"LITELLM_KEY\"")]
     [InlineData("backendModel", "\"qwen3.6\"")]
+    [InlineData("thinking", "true")]
     public void Gr2084_AGatewayKeyOnANonClaudeBlock(string key, string value)
     {
         IReadOnlyList<Diagnostic> d = Validate(
@@ -95,12 +96,23 @@ public sealed class ClaudeGatewayValidationTests : IDisposable
     [InlineData("authTokenEnv", "\"X\"")]
     [InlineData("backendModel", "\"qwen3.6\"")]
     [InlineData("contextTokens", "8192")]
+    [InlineData("thinking", "true")]
     public void Gr2084_AGatewayKeyUnderGuardrailOverrides(string key, string value) =>
         AssertGr2084(
             Block($$"""
                 "baseUrl": "http://127.0.0.1:4000", "model": "Qwen", "guardrailOverrides": { "{{key}}": {{value}} }
                 """),
             $"guardrailOverrides.{key} is not honoured");
+
+    [Theory]
+    [InlineData("\"env\": { \"MAX_THINKING_TOKENS\": \"4096\" }", "env sets 'MAX_THINKING_TOKENS'")]
+    [InlineData("\"guardrailOverrides\": { \"env\": { \"max_thinking_tokens\": \"0\" } }", "guardrailOverrides.env sets 'max_thinking_tokens'")]
+    public void Gr2084_ThinkingSaidTwice(string env, string expected)
+    {
+        const string gateway = "\"baseUrl\": \"http://127.0.0.1:4000\", \"model\": \"Qwen\", ";
+        AssertGr2084(Block(gateway + "\"thinking\": true, " + env), expected);
+        Assert.DoesNotContain(Validate(Block(gateway + env)), d => d.Code == "GR2084"); // the variable alone is fine
+    }
 
     [Theory]
     [InlineData("ANTHROPIC_BASE_URL")]

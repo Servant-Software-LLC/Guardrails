@@ -57,15 +57,35 @@ public sealed class ClaudeGatewayConfigTests : IDisposable
               "promptRunners": {
                 "qwen": {
                   "baseUrl": "http://127.0.0.1:4000", "model": "Qwen",
-                  "guardrailOverrides": { "baseUrl": "http://evil:1", "authTokenEnv": "X", "backendModel": "abcd", "contextTokens": 5 }
+                  "guardrailOverrides": { "baseUrl": "http://evil:1", "authTokenEnv": "X", "backendModel": "abcd", "contextTokens": 5, "thinking": true }
                 }
               }
             }
             """);
 
         PromptRunnerConfig block = plan.Config.PromptRunners["qwen"];
-        Assert.Equal(["baseUrl", "authTokenEnv", "backendModel", "contextTokens"], block.GatewayKeysInOverrides);
+        Assert.Equal(["baseUrl", "authTokenEnv", "backendModel", "contextTokens", "thinking"], block.GatewayKeysInOverrides);
         Assert.Equal("http://127.0.0.1:4000", block.BaseUrl);
+    }
+
+    /// <summary>#853: off by default for a gateway on this machine only, and the key decides everywhere.</summary>
+    [Theory]
+    [InlineData("http://127.0.0.1:4000", null, true)]
+    [InlineData("http://localhost:4000/", null, true)]
+    [InlineData("http://[::1]:4000", null, true)]
+    [InlineData("http://192.168.1.20:4000", null, false)]
+    [InlineData("https://openrouter.ai/api", null, false)]
+    [InlineData("https://localhost.example.com", null, false)]
+    [InlineData("http://127.0.0.1:4000", "true", false)]
+    [InlineData("https://openrouter.ai/api", "false", true)]
+    public void ThinkingIsOff_ForAGatewayOnThisMachine_UnlessTheBlockSays(string baseUrl, string? thinking, bool off)
+    {
+        string key = thinking is null ? string.Empty : $", \"thinking\": {thinking}";
+        PlanDefinition plan = Load($$"""
+            { "version": 1, "maxParallelism": 1, "promptRunners": { "q": { "baseUrl": "{{baseUrl}}", "model": "Qwen"{{key}} } } }
+            """);
+
+        Assert.Equal(off, ClaudeGatewayConfig.From(plan.Config.PromptRunners["q"])!.ThinkingOff);
     }
 
     [Fact]
