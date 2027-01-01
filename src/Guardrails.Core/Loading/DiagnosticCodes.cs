@@ -1460,7 +1460,13 @@ public static class DiagnosticCodes
     /// </summary>
     public const string PassesOnBaseNeedsReason = "GR2098";
 
-    // CURRENT next-free code: GR2099. GR2098 (PassesOnBaseNeedsReason) is the last taken code
+    /// <summary>
+    /// GR2099 (WARNING) — a task's check runs a new test of code that only a later or parallel task may change (#851), so
+    /// the task cannot go green in order. The test's subject is found by file name, so this is a warning.
+    /// </summary>
+    public const string CheckNeedsLaterTask = "GR2099";
+
+    // CURRENT next-free code: GR2100. GR2099 (CheckNeedsLaterTask) is the last taken code
     // above; GR2083 is RESERVED BY NAME above (#544) and GR2077 is RESERVED BY NAME below (issue #587
     // check B) — neither is free.
     // GR2072 (CheckSetPredatesSourceTree) remains the only code on this ladder that is NOT about the

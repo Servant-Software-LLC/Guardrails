@@ -2306,6 +2306,9 @@ Per `references/schemas.md`, exactly:
     **Never declare `passesOnBase` just to silence a finding.** It is for a real regression guard ("existing tests still
     pass", "parse.py unchanged"), and the reviewer reads every reason.
 
+    **Fix a `GR2099` warning too (#851).** It means a task's check runs a test of code that only a later or parallel
+    task may change, so the implementer can only stop. Move that test into the later task's check, or reorder the tasks.
+
     Read each printed line too: a check must fail because the WORK is missing, not because of a typo or a wrong path.
     The codes cannot see that, nor these, which you still check yourself (exit code AND stderr):
 
