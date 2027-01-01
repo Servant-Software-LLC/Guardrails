@@ -17,6 +17,7 @@ namespace Guardrails.Integration.Tests.LogSite;
 /// the chain.
 /// </para>
 /// </summary>
+[Collection(LiveDisplayCollection.Name)]
 public sealed class RunSurfacesTests
 {
     private const string ServerToken = "<server>/";

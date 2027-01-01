@@ -28,6 +28,7 @@ namespace Guardrails.Integration.Tests.RunEvents;
 /// — so neither projection is constructed yet and neither file appears. Task 15 wires them in; this file is
 /// not touched by that task, or by any task after this one.</para>
 /// </summary>
+[Collection(LiveDisplayCollection.Name)]
 public sealed class RunCommandObserverWiringTests
 {
     // ─────────────────────────────────────────────────────────────────────────────────────────
