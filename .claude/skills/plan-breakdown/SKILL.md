@@ -2288,17 +2288,29 @@ Per `references/schemas.md`, exactly:
    `tiering.defaultTier` is present, no script task or deterministic guardrail was tagged, each
    surviving prompt-judge guardrail was classified, and the report carries the Step 4c.7 lines.
    Either direction, a mismatch is a self-review finding — fix it HERE, before `guardrails validate`.
-0a. **EXECUTE the pure-script guardrails you just emitted — expect RED (#479).** A guardrail that is
-    broken, or already green, should never reach the human. This costs seconds and is not optional.
+0a. **EXECUTE the script guardrails you just emitted — expect RED (#479, #850).** A guardrail that is
+    broken, or already green, should never reach the human. This is not optional.
 
-    From the plan's starting workspace, run each **pure-script** guardrail (skip the ones that invoke
-    `dotnet build`/`dotnet test` — minutes each; the review's Probe A takes those) and record **exit
-    code AND stderr**:
+    Run `guardrails validate <folder> --fail-first`. It runs EVERY script check, slow builds and test suites
+    included, against the current commit in a throwaway worktree, and prints one line per check. Fix what it reports
+    and re-run until it exits 0:
+
+    | code | meaning | action |
+    |---|---|---|
+    | `GR2092` / `GR2093` | no check of a task / no whole-repo gate fails before the work: it can go green with nothing done | add or fix a check |
+    | `GR2094` | this check already passes | make it test the change, or declare why: `"passesOnBase": "<why>"` in its `.json` |
+    | `GR2095` | declared `passesOnBase`, but it fails | fix the declaration, or the base is broken |
+    | `GR2096` | it could not tell (missing tool, timeout, failing preflight) | fix the cause; **never read it as red** |
+    | `GR2097` | every check of a task is declared | right for a pure refactor only; say so in the report |
+
+    **Never declare `passesOnBase` just to silence a finding.** It is for a real regression guard ("existing tests still
+    pass", "parse.py unchanged"), and the reviewer reads every reason.
+
+    Read each printed line too: a check must fail because the WORK is missing, not because of a typo or a wrong path.
+    The codes cannot see that, nor these, which you still check yourself (exit code AND stderr):
 
     | observation | meaning | action |
     |---|---|---|
-    | exits **1** | correct — the task's work is genuinely not done yet | none |
-    | exits **0** | it certifies nothing; the task is passable by doing nothing | **fix before reporting** |
     | **stderr non-empty** | it THREW. With `$ErrorActionPreference = 'Continue'` that is non-fatal, so a broken regex silently skips a comment/string strip and changes the guardrail's meaning | **fix before reporting** |
     | fails to **parse** | a dead-end no retry can fix (#473) | **fix before reporting** |
     | `--filter` matches nothing | a zero-match pass (#455) | **fix before reporting** |
@@ -2308,8 +2320,9 @@ Per `references/schemas.md`, exactly:
     `<plan>/preflights/01-delegated-decisions-recorded.ps1` check (#500), which asserts artifacts THIS
     breakdown just authored and is therefore green by construction the moment the breakdown did its job —
     it exists to go red on a found-but-unrecorded delegation and on a later hand-edit that breaks the
-    `decisions.md`↔prompt pair (it cannot see a delegation that was never scanned — 0d.6). Those are the
-    only legitimate green-on-arrival guardrails; everything else that exits 0 here is a finding.
+    `decisions.md`↔prompt pair (it cannot see a delegation that was never scanned — 0d.6). Those preflights and
+    a declared `passesOnBase` guard are the only legitimate green-on-arrival checks; everything else that
+    exits 0 here is a finding.
 
     **Do not read a red baseline as a clean bill of health.** A script has many clauses and one exit
     code, so a clause satisfied on arrival hides behind its siblings' failures. That is the review's
@@ -2355,7 +2368,7 @@ Per `references/schemas.md`, exactly:
    count, that number must be the count **with the folder present**, not the one you measured before
    creating it.
 
-1. Run `guardrails validate <folder>`. Fix and re-run until exit 0 (or report that
+1. Run `guardrails validate <folder> --fail-first` (0a). Fix and re-run until exit 0 (or report that
    validation was skipped and why). **This now FAILS a breakdown that OMITS any `writeScope`**
    (**GR2041**, #389 — required on every task): a task that writes nothing to the repo must still
    declare `"writeScope": []`, and any task missing the field is an error to fix here before proceeding
@@ -4311,6 +4324,7 @@ tell a measured fact from an assumed one without re-doing the work.
 - [ ] All prompt actions contain the harness-contract block.
 - [ ] `promptRunners` present iff any `.prompt.md` exists.
 - [ ] Every task has a unique minted `stableId` by default (matching `^[a-z0-9][a-z0-9._-]*$`); on a regeneration, continued tasks reuse their prior id.
+- [ ] `guardrails validate --fail-first` exits 0, and every `passesOnBase` reason names a real regression guard (#850).
 - [ ] `guardrails validate` exits 0 (or its absence is loudly reported) **AND every WARNING it printed was read and dispositioned — fixed, or documented in the report with a one-line reason it is correct here.** Warnings do not move the exit code, so exit 0 alone is blind to GR2059 (an inert wave-root `scope:"integration"` — a protection that does nothing), GR2042 (structural over-scope), GR2026, GR2020, GR2049, GR2033 and GR2058. Treat each as a fired trigger, never as noise; a warning neither fixed nor documented is a self-review failure.
 - [ ] (#610) Where a test-author prompt pins a behaviour derived from an UNCONDITIONAL GUARANTEE — "X ALWAYS happens to the last/first/only N" — the prompt STATES THE INTERACTION for every sibling behaviour that guarantee overrides. Concretely, the sentence plan 36 needed and did not have: *"a row you assert gets ZERO attempts must not be the last row you emit; the terminal phase always rescues `_lastEnqueued`."* Sixteen behaviours were pinned; four were individually correct readings of the design; no implementation could satisfy all four, because the three zero-attempt assertions each used the last emitted row. Cost ~5 attempts (two hitting `maxTurns`) and a `needs-human` on a task whose implementation was CORRECT. Nothing downstream can recover it — the implement task cannot edit the test file (write-scope gate, working as designed) and correctly refuses to weaken the guarantee — so the one place this is cheap is here, at authoring time, in one sentence.
 - [ ] (#530) Where an `author-tests` task's prompt asks for tests that synthesise their OWN two-sided fixture (a guardrail body plus a valid and an invalid half), the prompt REQUIRES the test to assert the two halves produce DIFFERENT exit codes before asserting anything about its subject, and names the binding the subject arrives on (`GR_SUBJECT` + `argv[0]` for a task pair; `GUARDRAILS_WORKSPACE` + cwd for a plan-root pair). Distinctness, not polarity. The red census structurally cannot cover this — red is its success condition, so a test that can never pass reads as one red for the right reason, and the cost lands as a `needs-human` halt on the implementation task.

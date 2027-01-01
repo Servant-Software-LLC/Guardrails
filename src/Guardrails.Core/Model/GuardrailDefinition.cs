@@ -44,6 +44,12 @@ public sealed record GuardrailDefinition
     public string? Scope { get; init; }
 
     /// <summary>
+    /// Why this check is MEANT to pass before any work is done (SSOT §4.1.2, issue #850), e.g. a regression guard. Null =
+    /// not declared, so <c>validate --fail-first</c> warns when it passes on the base. Nothing else reads it.
+    /// </summary>
+    public string? PassesOnBase { get; init; }
+
+    /// <summary>
     /// Optional difficulty tier from a PROMPT guardrail's frontmatter (SSOT §4.2, issue #225) —
     /// <c>easy</c>|<c>medium</c>|<c>hard</c>, joining <c>runner</c>/<c>maxTurns</c> as a frontmatter key.
     /// This is the judge-guardrail half of tier tagging: a judge resolves its own route, so it needs its

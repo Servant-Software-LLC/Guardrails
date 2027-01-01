@@ -26,6 +26,9 @@ If such an output exists, that's a finding. An empty findings list backed by evi
 Read `guardrails.json`, every `task.json`, every action and guardrail file. Build the
 DAG mentally. Run `guardrails validate <folder>` first — never hand-check what the
 tool checks (schema, refs, cycles, zero-guardrail tasks, missing promptRunners).
+Then run `guardrails validate <folder> --fail-first` (#850): it runs the plan's check scripts against the current
+commit, and an error there means work that was never done can go green. Read every `passesOnBase` reason in the
+sidecars: one that is not a real regression guard is a finding.
 Run `guardrails plan <folder>` to see the waves.
 
 Then run `guardrails graph <folder> --check`. `diagram.md` is a deterministic

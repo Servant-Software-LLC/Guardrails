@@ -120,7 +120,7 @@ renderable `diagram.md` (or run `guardrails graph <folder>`) — a Mermaid view 
 
 | Command | Does |
 |---|---|
-| `guardrails validate [folder]` | Schema, DAG (cycles), file refs, interpreter/runner checks |
+| `guardrails validate [folder] [--fail-first]` | Schema, DAG (cycles), file refs, interpreter/runner checks. Runs nothing by default. `--fail-first` also **runs the plan's check scripts** against the current commit in a throwaway worktree, and fails when a task, or the whole-repo gates, have no check that fails before the work is done |
 | `guardrails breakdown <plan.md> [--out <dir>] [--runner-config <file>] [--force] [--no-validate]` | Author a plan folder from a plan `.md` — the same breakdown the JIT wave checkpoint runs, available as a verb so you do not have to be a Claude Code session to invoke `/plan-breakdown`. Writes beside the plan unless `--out`; refuses a `.charter.md` (flatten it with `charter handoff` first); **never marks the plan reviewed** — `/guardrails-review` still gates the run |
 | `guardrails plan [folder]` | Execution-wave preview — runs nothing |
 | `guardrails graph [folder] [--check] [--stdout]` | Render a Mermaid diagram of the task/guardrail DAG to `<folder>/diagram.md`; `--check` reports staleness. On a **waved** plan this covers every diagram the plan owns — the plan-level one *and* each `wave-NN-<slug>/diagram.md` |

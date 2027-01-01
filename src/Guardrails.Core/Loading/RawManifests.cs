@@ -316,6 +316,10 @@ internal sealed class RawGuardrailSidecar
     // as an "expected ~Xm" hint in the running-guardrail heartbeat; must be > 0 when present (GR2036).
     public int? ExpectedDurationSeconds { get; set; }
 
+    // Why this check is meant to pass before any work is done (SSOT §4.1.2, #850). A JsonElement, so a non-string is
+    // reported as GR2098 instead of failing the whole sidecar.
+    public JsonElement? PassesOnBase { get; set; }
+
     [JsonExtensionData]
     public Dictionary<string, JsonElement>? Extra { get; set; }
 }

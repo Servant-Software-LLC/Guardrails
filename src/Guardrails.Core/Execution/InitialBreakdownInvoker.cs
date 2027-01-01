@@ -147,7 +147,7 @@ public sealed class InitialBreakdownInvoker
         sb.Append("- Lean deterministic (tests / regex / exit codes) over prompt-judges.\n");
         sb.Append("- Every task needs >= 1 guardrail; insert the guardrail-enabling tasks the plan omits.\n");
         sb.Append("- Every task declares a `writeScope` — real paths, or `[]` when it writes nothing.\n");
-        sb.Append("- Run `guardrails validate` on the folder before you finish and fix what it reports. ")
+        sb.Append("- Run `guardrails validate --fail-first` on the folder before you finish and fix what it reports. ")
           .Append("The caller runs it again as a deterministic gate, so a folder that does not validate ")
           .Append("is a failed breakdown.\n");
         sb.Append("- **The output is a DRAFT.** Do NOT run `guardrails mark-reviewed`, and do not describe ")

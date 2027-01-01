@@ -24,7 +24,7 @@ plan-name/
     │   └── 01-<dep-delivered>.ps1
     └── guardrails/              # ≥1 guardrail or validation FAILS
         ├── 01-<what-it-proves>.ps1
-        ├── 01-<what-it-proves>.json    # optional sidecar: description/args/timeoutSeconds
+        ├── 01-<what-it-proves>.json    # optional sidecar: description/args/timeoutSeconds/passesOnBase (why it passes before any work, #850)
         └── 02-<what-it-proves>.prompt.md
 ```
 

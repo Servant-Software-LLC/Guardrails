@@ -2,6 +2,7 @@ using System.CommandLine;
 using System.Text.Json;
 using Guardrails.Core.Breakdown;
 using Guardrails.Core.Execution;
+using Guardrails.Core.FailFirst;
 using Guardrails.Core.Model;
 using Guardrails.Core.Prompts;
 
@@ -223,6 +224,28 @@ public static class BreakdownCommand
                     "  The folder is on disk. Fix it by hand, or re-run with --force to re-author.");
                 return NotCleanExitCode;
             }
+        }
+
+        // #850: a check that passes before any work is done certifies nothing. A plan that is provably weak fails here like
+        // one that does not validate. "Could not tell" does not: the folder may be fine, so it is said and left to review.
+        FailFirstReport failFirst = await FailFirstVerifier.VerifyAsync(result.Plan!, io.Out.WriteLine, ct);
+        PlanProbe.PrintDiagnostics(failFirst.Diagnostics, io.Out);
+        foreach (string note in failFirst.Notes)
+        {
+            io.Out.WriteLine($"NOTE: fail-first: {note}");
+        }
+
+        if (failFirst.PlanIsWrong)
+        {
+            io.Out.WriteLine(
+                $"\nAuthored {outputFolder}, but it has checks that cannot show the work was done — see the errors above.\n" +
+                "  The folder is on disk. Fix it by hand (re-check with `guardrails validate --fail-first`), or re-run with --force.");
+            return NotCleanExitCode;
+        }
+
+        if (failFirst.IsInconclusive)
+        {
+            io.Out.WriteLine("\nWARNING: the fail-first check could not tell whether these checks are any good (GR2096 above).");
         }
 
         io.Out.WriteLine(

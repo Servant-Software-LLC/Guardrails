@@ -1,10 +1,14 @@
 using System.CommandLine;
+using Guardrails.Core.FailFirst;
 
 namespace Guardrails.Cli.Commands;
 
 /// <summary>
 /// <c>guardrails validate [folder]</c> — load + validate a plan folder, print
 /// diagnostics, and exit 0 (clean) or 1 (errors). Defaults to the current directory.
+///
+/// <para>Plain <c>validate</c> is static and never runs a plan's scripts. <c>--fail-first</c> (SSOT §12.5, #850) is the
+/// one opt-in exception: it runs the checks against the base commit.</para>
 /// </summary>
 public static class ValidateCommand
 {
@@ -15,19 +19,53 @@ public static class ValidateCommand
         var command = new Command("validate", "Validate a plan folder without running it.");
         command.Add(folderArgument);
 
-        command.SetAction(parseResult =>
+        var failFirstOption = new Option<bool>("--fail-first")
+        {
+            Description = "Also RUN the plan's check scripts against the current commit, in a throwaway worktree, and fail "
+                + "when a task or the whole-repo gates have none that fails there. Only use it on a plan you trust."
+        };
+        command.Add(failFirstOption);
+
+        command.SetAction(async (parseResult, cancellationToken) =>
         {
             string folder = FolderArgument.ResolveAndAnnounce(parseResult.GetValue(folderArgument), io.Out);
-            return Run(folder, io);
+            return parseResult.GetValue(failFirstOption)
+                ? await RunFailFirstAsync(folder, io, cancellationToken)
+                : Run(folder, io);
         });
 
         return command;
     }
 
-    internal static int Run(string folder, IConsoleIo io)
+    internal static int Run(string folder, IConsoleIo io) => Report(folder, PlanProbe.LoadAndValidate(folder), null, io);
+
+    private static async Task<int> RunFailFirstAsync(string folder, IConsoleIo io, CancellationToken cancellationToken)
     {
         PlanProbe.Result result = PlanProbe.LoadAndValidate(folder);
+        if (result.HasErrors || result.Plan is null)
+        {
+            int exit = Report(folder, result, null, io);
+            io.Out.WriteLine("--fail-first did NOT run: fix the errors above first.");
+            return exit;
+        }
 
+        FailFirstReport failFirst;
+        try
+        {
+            failFirst = await FailFirstVerifier.VerifyAsync(result.Plan, io.Out.WriteLine, cancellationToken);
+        }
+        catch (OperationCanceledException)
+        {
+            io.Out.WriteLine("CANCELLED: the fail-first check did not finish. Its worktrees were removed.");
+            return ExitCodes.HarnessError;
+        }
+
+        return Report(
+            folder, result with { Diagnostics = [.. result.Diagnostics, .. failFirst.Diagnostics] }, failFirst, io);
+    }
+
+    private static int Report(string folder, PlanProbe.Result result, FailFirstReport? failFirst, IConsoleIo io)
+    {
         // Issue #564: which CHECK SET produced the verdict below. Computed before anything is printed
         // so the GR2072 warning (binary predates the tree's checks) travels with the plan diagnostics
         // rather than trailing them. The plan folder is searched first, the working directory second,
@@ -97,11 +135,27 @@ public static class ValidateCommand
         // callers tail. GR2072 never changes the exit code (warnings never do).
         io.Out.WriteLine(checkSet.SummaryLine);
 
+        foreach (string note in failFirst?.Notes ?? [])
+        {
+            io.Out.WriteLine($"NOTE: fail-first: {note}");
+        }
+
+        if (failFirst is { IsInconclusive: true })
+        {
+            io.Out.WriteLine("\nINCONCLUSIVE: the fail-first check could not tell. This does not mean the plan is bad; see GR2096 above.");
+            return ExitCodes.HarnessError;
+        }
+
         if (result.HasErrors)
         {
             int errorCount = diagnostics.Count(d => d.Severity == Core.Loading.DiagnosticSeverity.Error);
             io.Out.WriteLine($"\nFAILED: {errorCount} error(s).");
             return ExitCodes.HarnessError;
+        }
+
+        if (failFirst is { ChecksRun: > 0 })
+        {
+            io.Out.WriteLine($"Fail-first: {failFirst.ChecksRun} check(s) run on the base, 0 errors.");
         }
 
         io.Out.WriteLine("OK: plan is valid.");
