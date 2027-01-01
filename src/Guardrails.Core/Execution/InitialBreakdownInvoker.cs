@@ -145,6 +145,7 @@ public sealed class InitialBreakdownInvoker
         sb.Append("- Apply the skill's FULL procedure, including its self-review steps. Nobody will ")
           .Append("catch a step you skip: there is no human in this loop.\n");
         sb.Append("- Lean deterministic (tests / regex / exit codes) over prompt-judges.\n");
+        sb.Append(WaveBreakdownInvoker.SessionLimits);
         sb.Append("- Every task needs >= 1 guardrail; insert the guardrail-enabling tasks the plan omits.\n");
         sb.Append("- Every task declares a `writeScope` — real paths, or `[]` when it writes nothing.\n");
         sb.Append("- Run `guardrails validate --fail-first` on the folder before you finish and fix what it reports. ")

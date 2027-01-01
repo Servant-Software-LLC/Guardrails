@@ -157,6 +157,12 @@ public static class BreakdownCommand
         io.Out.WriteLine($"  runner:  {runnerDescription}");
         io.Out.WriteLine($"  budget:  {prepared.MaxTurns} turns, {WaveBreakdownInvoker.BreakdownTimeout.TotalMinutes:0} min");
         io.Out.WriteLine($"  stream:  {prepared.StreamLogPath}");
+        io.Out.WriteLine("  tools:   file tools and any shell command, except discarding git changes and installing packages");
+        if (!string.IsNullOrWhiteSpace(runnerConfigPath))
+        {
+            io.Out.WriteLine("           (the borrowed block's allowedTools do not apply to a breakdown)");
+        }
+
         io.Out.WriteLine("");
 
         var invoker = new InitialBreakdownInvoker(runner!);
@@ -172,6 +178,22 @@ public static class BreakdownCommand
             io.Out.WriteLine(outcome.Usage is { } usage
                 ? $"Breakdown spend: {Core.Journal.SpendFormat.Tokens((long)usage.InputTokens + usage.OutputTokens)} (gateway {outcome.Gateway})"
                 : $"Breakdown spend: token usage not reported (gateway {outcome.Gateway})");
+        }
+
+        IReadOnlyList<string> outside = OutsideReads.Find(prepared.StreamLogPath, workspace);
+        if (outside.Count > 0)
+        {
+            io.Out.WriteLine(
+                $"NOTE: the session read {outside.Count} path(s) outside this repository. Check the plan copied nothing from them:");
+            foreach (string path in outside.Take(10))
+            {
+                io.Out.WriteLine($"  {path}");
+            }
+
+            if (outside.Count > 10)
+            {
+                io.Out.WriteLine($"  and {outside.Count - 10} more (see the stream log)");
+            }
         }
 
         if (!outcome.TerminatedCleanly)

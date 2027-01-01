@@ -33,6 +33,31 @@ public sealed class WaveBreakdownInvoker
     private static readonly IReadOnlyList<string> AuthoringTools = ["Read", "Write", "Edit", "Bash", "Grep", "Glob"];
 
     /// <summary>
+    /// Shell commands a breakdown is refused (#845): the git verbs that throw away uncommitted work, because an initial
+    /// breakdown runs in the operator's own checkout, and package installs, which outlive the session. Bash itself stays
+    /// open, since the skill has to build, test and run the checks it writes.
+    /// <para>This stops accidents. It is not a sandbox: Claude Code applies these rules to each part of a chained command,
+    /// but not inside <c>bash -c "…"</c> or a script (measured on 2.1.358).</para>
+    /// </summary>
+    internal static IReadOnlyList<string> RefusedCommands { get; } =
+    [
+        .. new[] { "checkout", "switch", "restore", "reset", "clean", "stash" }
+            .SelectMany(verb => new[] { $"Bash(git {verb}:*)", $"Bash(git -C * {verb}*)" }),
+        .. new[]
+        {
+            "pip install", "pip3 install", "python -m pip install", "python3 -m pip install", "npm install -g",
+            "brew install", "dotnet tool install", "cargo install", "gem install"
+        }.Select(install => $"Bash({install}:*)")
+    ];
+
+    /// <summary>The same limits in words, so the session plans around them instead of meeting a refusal (#845, #846).</summary>
+    internal const string SessionLimits =
+        "- **Stay in this repository.** Do not search the folders above or beside it. Another project's plan is not an " +
+        "example: never copy its tasks, ids, checks or settings. The skill and its `references/` are the only examples.\n" +
+        "- Do not discard changes in the working tree (`git checkout`, `restore`, `reset`, `clean`, `stash`) or install " +
+        "packages. Those commands are refused. Try destructive things in a temporary copy.\n";
+
+    /// <summary>
     /// The turn-budget BASE (issue #385): a generous fixed ceiling every wave breakdown gets, comfortably
     /// above the old fixed 120 that TRUNCATED a large (~11-task) wave — and enough, on its own (zero brief
     /// signal), to author a large wave. <c>--max-turns</c> is a CEILING, not a target: the agent stops when
@@ -187,6 +212,7 @@ public sealed class WaveBreakdownInvoker
             {
                 PermissionMode = "acceptEdits",
                 AllowedTools = AuthoringTools,
+                DisallowedTools = RefusedCommands,
                 MaxTurns = p.MaxTurns,
                 // Doc 11 §9.3 step 4: grant the sub-process access to the materialized upstream on the plan
                 // branch (a SECOND --add-dir on top of the working dir) so the skill reads real prior-wave
@@ -332,6 +358,7 @@ public sealed class WaveBreakdownInvoker
         sb.Append("- Every task needs >= 1 guardrail; insert guardrail-enabling tasks the brief omits.\n");
         sb.Append("- `dependsOn` is intra-wave only; state fragments are keyed by the wave-qualified id ")
           .Append($"`{wave.Dir}/<taskFolder>`.\n");
+        sb.Append(SessionLimits);
         sb.Append("- Self-validate with `guardrails validate --fail-first` before finishing; the output is a DRAFT a human reviews.\n\n");
 
         string? skill = TryLoadPlanBreakdownSkill();
