@@ -62,7 +62,8 @@ internal sealed class GuardrailRunner
         string logDir,
         TierResolution? route,
         CancellationToken cancellationToken,
-        string? worktreeRoot = null)
+        string? worktreeRoot = null,
+        Action<string>? afterCheck = null)
     {
         // Plan 30 §3.4: the GUARDRAIL half of the attempt's segmented duration, measured HERE rather than
         // at a call site. TaskExecutor calls this method from TWO places — the ordinary attempt pass and
@@ -88,6 +89,7 @@ internal sealed class GuardrailRunner
                 : await RunScriptGuardrailAsync(task, guardrail, workspace, env, logDir, cancellationToken).ConfigureAwait(false);
 
             judge ??= resolvedJudge;
+            afterCheck?.Invoke(guardrail.Name);
 
             results.Add(result);
             _observer.GuardrailFinished(task, result);

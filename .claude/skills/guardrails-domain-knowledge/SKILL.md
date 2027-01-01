@@ -211,6 +211,10 @@ terminal row, and the security posture are the SSOT, not duplicated here:
 - **Launch-time hook check (#848, SSOT section 9.4.1):** before any task, `guardrails run` has each `claude` block try one
   write outside the worktree against a loopback stand-in API (no model call) and prints `Containment hook: ACTIVE | NOT
   ACTIVE | UNCONFIRMED | NOT NEEDED`. NOT ACTIVE halts with exit 2; so does UNCONFIRMED on a gateway block.
+- **Outside-write report (#848, SSOT section 9.4.2):** in worktree mode the harness compares the checkout, the shared `.git`
+  (hooks, config), the live plan folder and idle sibling worktrees around each action and each check. Findings print as
+  `Outside write: ...` and land in `outsideWrites[]` (run.json, `status --json`). Report only: it never fails an attempt, and
+  it shows that a file changed, not who changed it.
 - **Runtime containment hook + stash safety (issues #199/#192, SSOT section 9.4):** the write-scope
   CHECK (section 3.4 above) is a post-hoc, INNER boundary -- it only ever sees the segment's own
   `git diff`, so a write to an absolute path OUTSIDE the segment (a sibling task's tree, the user's

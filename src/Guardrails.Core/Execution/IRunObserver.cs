@@ -211,6 +211,13 @@ public interface IRunObserver
     void WriteScopeNotChecked(TaskNode task, int attempt, string reason) { }
 
     /// <summary>
+    /// #848: files changed outside <paramref name="task"/>'s worktree while its action or a check ran, and why any watched
+    /// place could not be compared. A report only. Called only when one of the lists is not empty. Default no-op.
+    /// </summary>
+    void OutsideWritesFound(
+        TaskNode task, int attempt, IReadOnlyList<Journal.OutsideWrite> writes, IReadOnlyList<string> notChecked) { }
+
+    /// <summary>
     /// Issue #816: at RUN START, the workspace differs from the snapshot an earlier attempt of
     /// <paramref name="task"/> journaled and never finished with (the harness was killed, crashed, or the host slept)
     /// on <paramref name="paths"/>, all outside the task's writeScope. They are REPORTED, not reverted — they may be

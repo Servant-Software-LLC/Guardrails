@@ -167,6 +167,10 @@ public sealed class FaultIsolatingObserver : IRunObserver
         Guard(nameof(OutOfScopeStripped), o => o.OutOfScopeStripped(task, stripped));
 
     /// <inheritdoc />
+    public void OutsideWritesFound(
+        TaskNode task, int attempt, IReadOnlyList<Journal.OutsideWrite> writes, IReadOnlyList<string> notChecked) =>
+        Guard(nameof(OutsideWritesFound), o => o.OutsideWritesFound(task, attempt, writes, notChecked));
+
     public void WriteScopeNotChecked(TaskNode task, int attempt, string reason) =>
         Guard(nameof(WriteScopeNotChecked), o => o.WriteScopeNotChecked(task, attempt, reason));
 

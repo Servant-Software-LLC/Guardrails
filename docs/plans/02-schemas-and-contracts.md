@@ -3343,6 +3343,11 @@ fails the write, loudly, with a message naming the likely cause.
     "logDir": "logs/2026-06-10T16-22-31Z-a1b2/wave-01-scaffold/preflights"   // §8 captured output
   },
 
+  // OPTIONAL (#848, §9.4.2): files that changed outside a task's worktree while it ran. [] = watched and nothing found;
+  // ABSENT = not watched (serial mode, an older build). "outsideWritesNotChecked": ["…"] is present only when something
+  // could not be compared.
+  "outsideWrites": [],
+
   // OPTIONAL, append-only, UNIFIED autonomy-policy decision log (§2.1 shared reporting surface). Additive:
   // absent (not null noise) on a run that recorded no decision. The CANONICAL durable store — it replaces
   // the pre-fold driftResolutions[] section. In M1 only the `drift` boundary is emitted; the `wave` (M2) /
@@ -7352,7 +7357,48 @@ One line per block is printed. Its start is fixed, so a script can grep for it:
 A halt is journaled as `halt.kind: plan-preflight-failed` with the headline prefix `containment hook check FAILED — halting
 before scheduling any task: `, and the probe's folder is kept as evidence. A `planPreflights` section that already says
 `passed` is left alone. **Limit:** this proves the hook runs for a file-editing tool. What a `Bash` command writes is
-only seen as far as §9.4 describes.
+only seen as far as §9.4 describes, and afterwards by §9.4.2.
+
+#### 9.4.2 Writes outside the worktree, found afterwards (issue #848)
+
+The hook sees only what a file-editing tool or a recognisable shell command asks for. So in **worktree mode** the harness
+also compares the places a stray write does most harm, before and after each attempt's action and after each of its checks.
+**It reports only:** no attempt fails, no exit code changes, and nothing is undone. Serial mode is not watched, because there
+the task's workspace is the checkout.
+
+| `where` | What is compared |
+|---|---|
+| `checkout` | what `git status` reports in the operator's checkout. Of IGNORED files, only: entries that appear or vanish at the top level (a `.venv`, a `node_modules`), and Python's startup files (`*.pth`, `sitecustomize.py`, `usercustomize.py`) at the top level and in a top-level venv's `site-packages` |
+| `git` | the shared `.git` folder: `hooks/`, `info/`, `config`, `config.worktree`, by content, and edits to a worktree's existing `gitdir`, `commondir` and `config.worktree`. Git does not show these, and a planted hook runs later |
+| `plan` | the live plan folder, without `logs/` |
+| `state` | its `state/` folder, without the files the harness writes itself (`run.json`, `state.json`, `merge-conflicts.log`, `rewind-intent.json`, `captured/`) |
+| `worktree` | other tasks' worktrees of this run, when no task used them in the meantime. Deleted files are not reported there, because the harness cleans up |
+
+**What it cannot tell.** A change shows that a file moved during the window, not who moved it: an operator editing the
+checkout during a run is reported, and so is the harness's own overwatcher editing the plan. `alsoRunning` names every task
+that overlapped. Not seen at all: a file changed and put back, the integration worktree, ignored files deeper down, commits
+made in the checkout, and everywhere else on the machine (the home folder, temp). Only an OS sandbox would cover those (#784).
+
+Each finding prints a line with a fixed, unindented start, ten per comparison and then a count:
+
+```
+Outside write: 02-implement attempt 1, action: modified src/a.py [checkout] (also running: 03-docs)
+Outside write: 02-implement attempt 1, check 01-tests: added hooks/pre-commit [git]
+Outside writes NOT CHECKED: 02-implement attempt 1: checkout: git status … did not finish
+```
+
+(The live display shows the same text inside its narrative.) They are kept in `run.json` and `status --json` (§12.6):
+
+```jsonc
+"outsideWrites": [{ "task": "02-implement", "attempt": 1, "check": null, "at": "…", "where": "checkout",
+                    "path": "src/a.py", "change": "modified", "alsoRunning": ["03-docs"] }],
+"outsideWritesNotChecked": ["02-implement attempt 1, action: checkout: …"]
+```
+
+`check` is null for the action. `change` is `added`, `modified` or `deleted`. `path` is relative to the checkout, `.git` or
+the plan folder, and absolute for a worktree. One comparison lists at most 200 paths; the last then carries `more`, the
+number left out. **An empty `outsideWrites` means watched and nothing found. Absent from `run.json` (`null` in
+`status --json`) means not watched.** Both lists are kept across a resume.
 
 ### 9.5 Prompt-output staging: STATE_OUT / VERDICT_OUT never target the plan folder directly (issue #266)
 
@@ -9679,6 +9725,8 @@ rename, a removal or a change of meaning raises it. Every field below is always 
   "costUsd": 1.25,
   "halt": { "kind": "plan-guardrail-failed", "headline": "…", "wave": null, "failedChecks": [{ "name": "…", "reason": "…" }] },
   "delivery": { "delivered": false, "outcome": "not-attempted", "branch": "guardrails/feature" },   // tokens as in §7
+  "outsideWrites": [],           // §9.4.2. [] = watched, nothing found; null = not watched (serial mode, an older run)
+  "outsideWritesNotChecked": [], // §9.4.2. what could not be compared, and why
   "tasks": [{                    // plan order
     "id": "02-implement",
     "outcome": "needs-human",    // pending | running | interrupted | succeeded | needs-human | blocked | failed

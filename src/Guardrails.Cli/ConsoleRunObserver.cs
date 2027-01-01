@@ -166,6 +166,45 @@ public sealed class ConsoleRunObserver : IRunObserver
         }
     }
 
+    public void OutsideWritesFound(
+        TaskNode task, int attempt, IReadOnlyList<Guardrails.Core.Journal.OutsideWrite> writes, IReadOnlyList<string> notChecked)
+    {
+        lock (_gate)
+        {
+            foreach (string line in OutsideWriteLines(task, attempt, writes, notChecked))
+            {
+                _output.WriteLine(line);
+            }
+        }
+    }
+
+    /// <summary>
+    /// #848, shared by the plain and the live console. The start of each line is fixed and unindented, so a script can grep
+    /// for it (SSOT §9.4.2).
+    /// </summary>
+    internal static IEnumerable<string> OutsideWriteLines(
+        TaskNode task, int attempt, IReadOnlyList<Guardrails.Core.Journal.OutsideWrite> writes, IReadOnlyList<string> notChecked)
+    {
+        const int shown = 10;
+        foreach (Guardrails.Core.Journal.OutsideWrite w in writes.Take(shown))
+        {
+            string by = w.Check is null ? "action" : $"check {w.Check}";
+            string also = w.AlsoRunning.Count == 0 ? "" : $" (also running: {string.Join(", ", w.AlsoRunning)})";
+            yield return $"Outside write: {task.Id} attempt {attempt}, {by}: {w.Change} {w.Path} [{w.Where}]{also}";
+        }
+
+        int rest = writes.Count - shown + (writes.Count > 0 ? writes[^1].More ?? 0 : 0);
+        if (rest > 0)
+        {
+            yield return $"Outside write: {task.Id} attempt {attempt}: and {rest} more (run.json outsideWrites)";
+        }
+
+        foreach (string reason in notChecked)
+        {
+            yield return $"Outside writes NOT CHECKED: {task.Id} attempt {attempt}: {reason}";
+        }
+    }
+
     public void WriteScopeNotChecked(TaskNode task, int attempt, string reason)
     {
         lock (_gate)

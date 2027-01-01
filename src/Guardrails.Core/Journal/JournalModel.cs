@@ -133,6 +133,17 @@ public sealed record JournalDocument
     public RunHalt? Halt { get; init; }
 
     /// <summary>
+    /// OPTIONAL: files that changed outside a task's worktree while it ran (#848, SSOT §9.4.2). <b>Empty</b> means the watch
+    /// ran and found nothing; <b>absent</b> means nothing was watched (a serial run, or an older build). Kept across a resume.
+    /// </summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public IReadOnlyList<OutsideWrite>? OutsideWrites { get; init; }
+
+    /// <summary>OPTIONAL: what the #848 watch could not compare, and why. Absent when it compared everything.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public IReadOnlyList<string>? OutsideWritesNotChecked { get; init; }
+
+    /// <summary>
     /// OPTIONAL record of the end-of-run DELIVERY decision and its outcome (SSOT §7, issue #542) — whether
     /// this run's verified work reached the user's branch, and if not, why not.
     /// <para>

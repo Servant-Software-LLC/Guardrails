@@ -50,6 +50,8 @@ internal static class StatusJson
             ["wave"] = halt.WaveDir,
             ["failedChecks"] = Checks(halt.FailedChecks)
         };
+        document["outsideWrites"] = JsonSerializer.SerializeToNode(journal.OutsideWrites, JournalJson.Options);
+        document["outsideWritesNotChecked"] = JsonSerializer.SerializeToNode(journal.OutsideWritesNotChecked ?? [], JournalJson.Options);
         document["delivery"] = journal.Delivery is not { } delivery ? null : new JsonObject
         {
             ["delivered"] = delivery.Delivered,
@@ -88,6 +90,8 @@ internal static class StatusJson
         ["costUsd"] = null,
         ["halt"] = null,
         ["delivery"] = null,
+        ["outsideWrites"] = null,
+        ["outsideWritesNotChecked"] = new JsonArray(),
         ["tasks"] = new JsonArray(tasks)
     };
 

@@ -153,6 +153,8 @@ public sealed class TaskExecutor : ITaskExecutor
     {
         var taskStartedAt = DateTimeOffset.UtcNow;
         HostSleepMark? taskSleepMark = _hostSleep?.Mark();
+        // #848: another task must not be blamed for what this one, its checks or its retries do in this worktree.
+        using IDisposable? inUse = IsRealGitSegment(worktree) ? _outsideWrites?.Enter(worktree.WorktreePath) : null;
         _observer.TaskStarting(task);
 
         // Task-level preflight slot (design-of-record 09-preflight-first-class, deliverable 5): a JIT
@@ -998,6 +1000,11 @@ public sealed class TaskExecutor : ITaskExecutor
     /// </summary>
     public void PrepareRun(bool worktreeMode)
     {
+        if (worktreeMode)
+        {
+            StartOutsideWriteWatch();
+        }
+
         foreach (TaskNode task in _plan.Tasks)
         {
             if (!_journal.Document.Tasks.TryGetValue(task.Id, out TaskJournalEntry? entry)
@@ -1100,6 +1107,41 @@ public sealed class TaskExecutor : ITaskExecutor
         {
             return interruptedFeedback;
         }
+    }
+
+    /// <summary>#848, SSOT §9.4.2. Null in serial mode, where a task's workspace IS the checkout, and when git failed.</summary>
+    private OutsideWriteWatch? _outsideWrites;
+
+    private void StartOutsideWriteWatch()
+    {
+        try
+        {
+            _outsideWrites = new OutsideWriteWatch(_plan.Workspace, _plan.PlanDirectory);
+            _journal.RecordOutsideWrites([], []);
+        }
+        catch (InvalidOperationException)
+        {
+            // Not a git checkout: nothing is watched, and the absent outsideWrites says so.
+        }
+    }
+
+    /// <summary>A report only: nothing here changes the attempt (#848).</summary>
+    private void ReportOutsideWrites(TaskNode task, int attempt, OutsideWriteWatch.Window? window, string? check)
+    {
+        if (window is null)
+        {
+            return;
+        }
+
+        (IReadOnlyList<OutsideWrite> writes, IReadOnlyList<string> notChecked) = window.Since(check);
+        if (writes.Count == 0 && notChecked.Count == 0)
+        {
+            return;
+        }
+
+        string by = check is null ? "action" : $"check {check}";
+        _journal.RecordOutsideWrites(writes, [.. notChecked.Select(reason => $"{task.Id} attempt {attempt}, {by}: {reason}")]);
+        _observer.OutsideWritesFound(task, attempt, writes, notChecked);
     }
 
     /// <summary>#816: run-start interrupted-attempt reports, consumed by each task's first attempt (see PrepareRun).</summary>
@@ -1302,6 +1344,10 @@ public sealed class TaskExecutor : ITaskExecutor
                 ? TaskDefinitionTamperCheck.Begin(task)
                 : null;
 
+        // #848: compared after the action and after each check, until this attempt is over.
+        using OutsideWriteWatch.Window? outside =
+            IsRealGitSegment(worktree) ? _outsideWrites?.Begin(task.Id, attemptNumber) : null;
+
         var actionClock = Stopwatch.StartNew();
         ActionRun action = await _actionRunner.RunAsync(
             task, attemptNumber, workspace, env, snapshotPath, fragmentOutPath, previousFeedbackPath,
@@ -1310,6 +1356,7 @@ public sealed class TaskExecutor : ITaskExecutor
             // #816: the write-time hook needs no git, so it applies even where the retrospective check cannot run.
             writeTimeScope: scopeWithStaging).ConfigureAwait(false);
         actionClock.Stop();
+        ReportOutsideWrites(task, attemptNumber, outside, check: null);
 
         // The local is REASSIGNED, exactly as `provenance` is below: ActionRun is immutable and a `with`
         // whose result is discarded changes nothing. Folded onto the run itself rather than kept as a
@@ -2430,7 +2477,8 @@ public sealed class TaskExecutor : ITaskExecutor
         // resolution this attempt made rather than resolving a second time.
         MarkInFlight(task.Id, attemptNumber, InFlightPhase.Guardrails);
         GuardrailRunResult guardrails = await _guardrailRunner.RunAsync(
-            task, workspace, guardrailEnv, snapshotPath, logDir, route, cancellationToken, worktreeRootForHook).ConfigureAwait(false);
+            task, workspace, guardrailEnv, snapshotPath, logDir, route, cancellationToken, worktreeRootForHook,
+            afterCheck: check => ReportOutsideWrites(task, attemptNumber, outside, check)).ConfigureAwait(false);
         // #798: the guardrails have returned; everything from here is journaling, merging or queueing for
         // integration. Only a real git segment has a window worth naming: worktree mode defers the success record
         // to the Scheduler's settle (which clears this). In serial mode the record follows immediately, so the

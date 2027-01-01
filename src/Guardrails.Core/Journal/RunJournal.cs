@@ -831,6 +831,30 @@ public sealed class RunJournal : Execution.ISchedulerJournal
     }
 
     /// <summary>
+    /// Append to <c>outsideWrites[]</c> (#848). Called once with nothing when the watch starts, so an empty list says "watched,
+    /// nothing found".
+    /// </summary>
+    public void RecordOutsideWrites(IReadOnlyList<OutsideWrite> writes, IReadOnlyList<string> notChecked)
+    {
+        lock (_gate)
+        {
+            if (_document.OutsideWrites is not null && writes.Count == 0 && notChecked.Count == 0)
+            {
+                return;
+            }
+
+            _document = _document with
+            {
+                OutsideWrites = [.. _document.OutsideWrites ?? [], .. writes],
+                OutsideWritesNotChecked = notChecked.Count == 0
+                    ? _document.OutsideWritesNotChecked
+                    : [.. _document.OutsideWritesNotChecked ?? [], .. notChecked]
+            };
+            Persist();
+        }
+    }
+
+    /// <summary>
     /// Record the machine-readable reason the run STOPPED at a deterministic gate (SSOT §7, issue #432).
     /// Overwrites any previous halt — a run stops once, and the LAST gate to fail is the one that stopped
     /// it. Nothing else about the journal is touched, so the per-gate phase markers (which carry the full
