@@ -607,6 +607,11 @@ public static class RunCommand
                 gatewayOptions)
             .ConfigureAwait(false);
 
+        // #848: a run whose containment hook silently never runs looks normal, so prove it runs before any task starts.
+        preflightsPassed = preflightsPassed && await ContainmentHookPhase
+            .EvaluateAsync(probe.Plan, journal, worktreeResolution.Enabled, runStartDrainWorkspace, io.Out, cancellationToken)
+            .ConfigureAwait(false);
+
         if (preflightsPassed && probe.Plan.Config.PromptRunners.Values.Any(b => b.IsClaudeGateway))
         {
             // §1.2 (a): one scratch CLAUDE_CONFIG_DIR per run, created empty, beside the run's other logs — never the
