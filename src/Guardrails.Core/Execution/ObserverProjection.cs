@@ -335,6 +335,20 @@ public sealed class ObserverProjection : IRunObserver
         _inner.OutOfScopeStripped(task, stripped);
     }
 
+    public void OutsideWritesFound(
+        TaskNode task, int attempt, IReadOnlyList<Journal.OutsideWrite> writes, IReadOnlyList<string> notChecked)
+    {
+        Append(new JsonObject
+        {
+            ["member"] = "OutsideWritesFound",
+            ["taskId"] = task.Id,
+            ["attempt"] = attempt,
+            ["writes"] = System.Text.Json.JsonSerializer.SerializeToNode(writes, Journal.JournalJson.Options),
+            ["notChecked"] = System.Text.Json.JsonSerializer.SerializeToNode(notChecked)
+        });
+        _inner.OutsideWritesFound(task, attempt, writes, notChecked);
+    }
+
     public void WriteScopeNotChecked(TaskNode task, int attempt, string reason)
     {
         Append(new JsonObject

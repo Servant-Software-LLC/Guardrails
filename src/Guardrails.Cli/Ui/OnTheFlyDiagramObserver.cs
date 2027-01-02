@@ -261,6 +261,11 @@ public sealed class OnTheFlyDiagramObserver : IRunObserver
     public void OutOfScopeStripped(TaskNode task, IReadOnlyList<WriteScopeOffense> stripped) =>
         _inner.OutOfScopeStripped(task, stripped);
 
+    public void OutsideWritesFound(
+        TaskNode task, int attempt, IReadOnlyList<Guardrails.Core.Journal.OutsideWrite> writes, IReadOnlyList<string> notChecked) =>
+        _inner.OutsideWritesFound(task, attempt, writes, notChecked);
+
+    /// <inheritdoc/>
     public void WriteScopeNotChecked(TaskNode task, int attempt, string reason) =>
         _inner.WriteScopeNotChecked(task, attempt, reason);
 

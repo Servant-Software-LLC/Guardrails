@@ -919,6 +919,18 @@ public sealed class LiveRunObserver : IRunObserver, IAsyncDisposable
         }
     }
 
+    public void OutsideWritesFound(
+        TaskNode task, int attempt, IReadOnlyList<Guardrails.Core.Journal.OutsideWrite> writes, IReadOnlyList<string> notChecked)
+    {
+        lock (_gate)
+        {
+            foreach (string line in ConsoleRunObserver.OutsideWriteLines(task, attempt, writes, notChecked))
+            {
+                AppendNarrative($"[bold yellow]{Markup.Escape(line)}[/]");
+            }
+        }
+    }
+
     public void WriteScopeNotChecked(TaskNode task, int attempt, string reason)
     {
         lock (_gate)

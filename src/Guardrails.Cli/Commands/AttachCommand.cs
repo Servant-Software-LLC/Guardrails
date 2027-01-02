@@ -330,6 +330,13 @@ public static class AttachCommand
             }
 
             // #816: the write-scope notices are what an operator watching an unattended run most needs to see.
+            case "OutsideWritesFound":
+                renderer.OutsideWritesFound(
+                    TaskFor(node, taskById), RequireInt(node, "attempt"),
+                    System.Text.Json.JsonSerializer.Deserialize<List<OutsideWrite>>(node["writes"], JournalJson.Options) ?? [],
+                    System.Text.Json.JsonSerializer.Deserialize<List<string>>(node["notChecked"]) ?? []);
+                break;
+
             case "WriteScopeNotChecked":
                 renderer.WriteScopeNotChecked(
                     TaskFor(node, taskById), RequireInt(node, "attempt"), RequireString(node, "reason"));
